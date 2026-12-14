@@ -131,25 +131,30 @@ public struct StyleArgs: Codable, Equatable, Sendable {
     public var fontStyle: Settable<StyleValue>?
     public var fontFamily: Settable<StyleValue>?
     public var textDecoration: Settable<StyleValue>?
+    /// "relative" when the canvas moves an object that sat in the page flow.
+    public var position: Settable<StyleValue>?
     public init(left: Settable<StyleValue>? = nil, top: Settable<StyleValue>? = nil, width: Settable<StyleValue>? = nil,
                 height: Settable<StyleValue>? = nil, fontSize: Settable<StyleValue>? = nil,
                 color: Settable<StyleValue>? = nil, textAlign: Settable<StyleValue>? = nil, fontWeight: Settable<StyleValue>? = nil,
-                fontStyle: Settable<StyleValue>? = nil, fontFamily: Settable<StyleValue>? = nil, textDecoration: Settable<StyleValue>? = nil) {
+                fontStyle: Settable<StyleValue>? = nil, fontFamily: Settable<StyleValue>? = nil, textDecoration: Settable<StyleValue>? = nil,
+                position: Settable<StyleValue>? = nil) {
         self.left = left; self.top = top; self.width = width; self.height = height; self.fontSize = fontSize
         self.color = color; self.textAlign = textAlign; self.fontWeight = fontWeight
         self.fontStyle = fontStyle; self.fontFamily = fontFamily; self.textDecoration = textDecoration
+        self.position = position
     }
-    private enum CodingKeys: String, CodingKey { case left, top, width, height, fontSize, color, textAlign, fontWeight, fontStyle, fontFamily, textDecoration }
+    private enum CodingKeys: String, CodingKey { case left, top, width, height, fontSize, color, textAlign, fontWeight, fontStyle, fontFamily, textDecoration, position }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func v(_ k: CodingKeys) throws -> Settable<StyleValue>? { try c.decodeSettable(StyleValue.self, forKey: k) }
         self.init(left: try v(.left), top: try v(.top), width: try v(.width), height: try v(.height), fontSize: try v(.fontSize),
                   color: try v(.color), textAlign: try v(.textAlign), fontWeight: try v(.fontWeight),
-                  fontStyle: try v(.fontStyle), fontFamily: try v(.fontFamily), textDecoration: try v(.textDecoration))
+                  fontStyle: try v(.fontStyle), fontFamily: try v(.fontFamily), textDecoration: try v(.textDecoration),
+                  position: try v(.position))
     }
     /// True when only text-formatting keys are set.
     public var isTextFormat: Bool {
-        left == nil && top == nil && width == nil && height == nil && fontSize == nil &&
+        left == nil && top == nil && width == nil && height == nil && fontSize == nil && position == nil &&
             (color != nil || textAlign != nil || fontWeight != nil || fontStyle != nil || fontFamily != nil || textDecoration != nil)
     }
     /// The undo menu's name for this style change.
@@ -166,9 +171,12 @@ public struct StyleArgs: Codable, Equatable, Sendable {
         return "Style"
     }
     /// Pixel values; nil leaves a property alone.
-    public static func px(left: Double? = nil, top: Double? = nil, width: Double? = nil, height: Double? = nil, fontSize: Double? = nil) -> StyleArgs {
+    /// `position`: a CSS position value to set with them (nil leaves it alone).
+    public static func px(left: Double? = nil, top: Double? = nil, width: Double? = nil, height: Double? = nil, fontSize: Double? = nil,
+                          position: String? = nil) -> StyleArgs {
         func v(_ d: Double?) -> Settable<StyleValue>? { d.map { .set(.px($0)) } }
-        return StyleArgs(left: v(left), top: v(top), width: v(width), height: v(height), fontSize: v(fontSize))
+        return StyleArgs(left: v(left), top: v(top), width: v(width), height: v(height), fontSize: v(fontSize),
+                         position: position.map { .set(.css($0)) })
     }
 }
 

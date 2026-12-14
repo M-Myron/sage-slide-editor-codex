@@ -215,6 +215,11 @@ actor FakeEditService: EditService {
         let move = CanvasMessage.parse(["type": "move", "id": "a", "left": 140, "top": 100])
         #expect(move == .move(id: "a", left: 140, top: 100))
         #expect(move?.editOp == .setStyle(id: "a", style: .px(left: 140, top: 100)))
+        // an object in the page flow: the move makes it position:relative
+        let flow = CanvasMessage.parse(["type": "move", "id": "t-h", "left": 40, "top": 25, "position": "relative"])
+        #expect(flow == .move(id: "t-h", left: 40, top: 25, position: "relative"))
+        #expect(flow?.editOp == .setStyle(id: "t-h", style: StyleArgs(left: .set(.px(40)), top: .set(.px(25)), position: .set(.css("relative")))))
+        #expect(flow?.editOp?.title == "Move")
         let resize = CanvasMessage.parse(["type": "resize", "id": "b", "left": 600, "top": 400, "width": 340, "height": 220])
         #expect(resize?.editOp == .setStyle(id: "b", style: .px(left: 600, top: 400, width: 340, height: 220)))
         #expect(resize?.editOp?.title == "Resize")

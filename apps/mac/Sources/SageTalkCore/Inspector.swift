@@ -184,8 +184,9 @@ public enum CanvasFormat: Equatable, Sendable {
 
 public enum CanvasMessage: Equatable, Sendable {
     case select(CanvasObject?)
-    case move(id: String, left: Double, top: Double)
-    case resize(id: String, left: Double, top: Double, width: Double, height: Double)
+    /// `position` is "relative" when the object sat in the page flow (nil otherwise).
+    case move(id: String, left: Double, top: Double, position: String? = nil)
+    case resize(id: String, left: Double, top: Double, width: Double, height: Double, position: String? = nil)
     case text(id: String, html: String)
     /// A format command for the whole element (already applied in the page).
     case style(id: String, style: StyleArgs)
@@ -214,10 +215,10 @@ public enum CanvasMessage: Equatable, Sendable {
             return .select(obj)
         case "move":
             guard let id, let l = num("left"), let t = num("top") else { return nil }
-            return .move(id: id, left: l, top: t)
+            return .move(id: id, left: l, top: t, position: body["position"] as? String)
         case "resize":
             guard let id, let l = num("left"), let t = num("top"), let w = num("width"), let h = num("height") else { return nil }
-            return .resize(id: id, left: l, top: t, width: w, height: h)
+            return .resize(id: id, left: l, top: t, width: w, height: h, position: body["position"] as? String)
         case "text":
             guard let id, let html = body["html"] as? String else { return nil }
             return .text(id: id, html: html)
@@ -252,8 +253,8 @@ public enum CanvasMessage: Equatable, Sendable {
     public var editOp: EditOp? {
         switch self {
         case .select, .refused, .editing, .format, .rect, .playing: nil
-        case .move(let id, let l, let t): .setStyle(id: id, style: .px(left: l, top: t))
-        case .resize(let id, let l, let t, let w, let h): .setStyle(id: id, style: .px(left: l, top: t, width: w, height: h))
+        case .move(let id, let l, let t, let p): .setStyle(id: id, style: .px(left: l, top: t, position: p))
+        case .resize(let id, let l, let t, let w, let h, let p): .setStyle(id: id, style: .px(left: l, top: t, width: w, height: h, position: p))
         case .text(let id, let html): .setText(id: id, html: html)
         case .style(let id, let style): .setStyle(id: id, style: style)
         }

@@ -113,10 +113,16 @@ describe('setStyle', () => {
     expect(applyPatches(applyPatches(text, e.patches), back.patches)).toContain('color:rgb(1, 2, 3);text-align:center;font-style:italic');
     expect(applyPatches(applyPatches(text, e.patches), back.patches)).not.toContain('font-weight');
   });
+  it('moves an object in the page flow by a relative offset (the canvas sends position with left/top)', () => {
+    const text = '<h1 id="T" style="margin:0">a</h1>';
+    const e = setStyle(file(text), 'T', { left: 40, top: 25, position: 'relative' });
+    expect(applyPatches(text, e.patches)).toBe('<h1 id="T" style="margin:0;left:40px;top:25px;position:relative">a</h1>');
+  });
   it('refuses unknown properties and values that are not a single CSS value', () => {
     const text = '<h1 id="T">a</h1>';
     const code = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as { code?: string }).code; } return undefined; };
-    expect(code(() => setStyle(file(text), 'T', { position: 'fixed' } as never))).toBe('bad-style');
+    expect(code(() => setStyle(file(text), 'T', { position: 'fixed' }))).toBe('bad-style');
+    expect(code(() => setStyle(file(text), 'T', { width: 5, height: 5, border: '1px' } as never))).toBe('bad-style');
     expect(code(() => setStyle(file(text), 'T', { color: 'red; position:fixed' }))).toBe('bad-style');
     expect(code(() => setStyle(file(text), 'T', { fontFamily: '"Inter, serif' }))).toBe('bad-style');
     expect(code(() => setStyle(file(text), 'T', { fontFamily: '"a;b", serif' }))).toBeUndefined(); // ; inside quotes is fine

@@ -83,10 +83,14 @@ export interface StyleProps {
   fontStyle?: string | null | undefined;
   fontFamily?: string | null | undefined;
   textDecoration?: string | null | undefined;
+  // 'relative' when the canvas moves an object that sat in the page flow.
+  position?: string | null | undefined;
 }
 
 /** The properties setStyle writes. */
-export const STYLE_KEYS = ['left', 'top', 'width', 'height', 'fontSize', 'color', 'textAlign', 'fontWeight', 'fontStyle', 'fontFamily', 'textDecoration'] as const;
+export const STYLE_KEYS = ['left', 'top', 'width', 'height', 'fontSize', 'color', 'textAlign', 'fontWeight', 'fontStyle', 'fontFamily', 'textDecoration', 'position'] as const;
+/** The positions setStyle writes (the canvas makes an object in the page flow relative). */
+const POSITIONS = new Set(['relative', 'absolute', 'static']);
 /** Properties whose numbers are written without a unit. */
 const UNITLESS = new Set(['fontWeight']);
 
@@ -179,6 +183,7 @@ export function setStyle(scene: SourceFile, id: string, props: StyleProps): Edit
   for (const [k, v] of Object.entries(props)) {
     if (!(STYLE_KEYS as readonly string[]).includes(k)) throw new EditError('bad-style', `setStyle cannot set ${k}`);
     checkStyleValue(k, v);
+    if (k === 'position' && v != null && !POSITIONS.has(v as string)) throw new EditError('bad-style', `position: ${JSON.stringify(v)} is not relative, absolute or static`);
   }
   const el = byId(scene, id), text = scene.text;
   const loc = el.loc.attrs?.style;

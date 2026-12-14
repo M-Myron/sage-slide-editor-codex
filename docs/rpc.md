@@ -186,7 +186,7 @@ interface EditResult {
 | `op` | `args` |
 |---|---|
 | `setText` | `{id, html, scene?}`: inner HTML of `#id` |
-| `setStyle` | `{id, style: {left?, top?, width?, height?, fontSize?, color?, textAlign?, fontWeight?, fontStyle?, fontFamily?, textDecoration?}, scene?}`: numbers are px (`fontWeight`: unitless), strings one CSS value each (no `;`, braces or line breaks outside quotes; else EditFailed `bad-style`), `null` removes. The text keys take strings only (`fontWeight` also a number) |
+| `setStyle` | `{id, style: {left?, top?, width?, height?, fontSize?, color?, textAlign?, fontWeight?, fontStyle?, fontFamily?, textDecoration?, position?}, scene?}`: numbers are px (`fontWeight`: unitless), strings one CSS value each (no `;`, braces or line breaks outside quotes; else EditFailed `bad-style`), `null` removes. The text keys take strings only (`fontWeight` also a number). `position` is `relative`, `absolute` or `static`: the canvas sets `relative` when it moves an object that sat in the page flow |
 | `setAttr` | `{id, name, value: string \| true \| null, scene?}` (`true` = bare attribute, `null` removes) |
 | `insertBeat` | `{chapter, index, beat: {id, label, notes?, hold?}}`; also adds an empty `Talk.beat` stub |
 | `deleteBeat` | `{ref}` (`'chapter.beat'`); also removes its registration |
@@ -250,8 +250,8 @@ element without an id that the user drilled into (a card's title), its element a
 | `type` | Fields | App does |
 |---|---|---|
 | `select` | `{id: null}` or `{id, tag, left, top, width, height, fontSize, movable, editable, html, src, rect, text: {bold, italic, underline, color, align, family}}` | shows it in the inspector and the format bar |
-| `move` | `{id, left, top}` (drag end, or arrow nudges after 300 ms of quiet) | `setStyle {left, top}` |
-| `resize` | `{id, left, top, width, height}` | `setStyle {left, top, width, height}` |
+| `move` | `{id, left, top, position?}` (drag end, or arrow nudges after 300 ms of quiet; `position: 'relative'` when the object sat in the page flow) | `setStyle {left, top, position?}` |
+| `resize` | `{id, left, top, width, height, position?}` | `setStyle {left, top, width, height, position?}` |
 | `text` | `{id, html}` (in-place edit committed and changed; inline `<b>/<i>/<u>` and `<span style="color:…">` from the format bar included) | `setText` |
 | `style` | `{id, style}` (a format command for the whole element: `fontWeight`, `fontStyle`, `textDecoration`, `color`, `textAlign`, `fontSize`, `fontFamily`; already applied in the page) | `setStyle` |
 | `editing` | `{id}` (the caret went into #id's text) or `{id: null}` (left it) | routes ⌘Z to the text's own undo |
