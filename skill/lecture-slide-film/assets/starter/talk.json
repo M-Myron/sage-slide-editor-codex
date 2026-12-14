@@ -1,0 +1,37 @@
+{
+  "format": "sage-talk/1",
+  "title": "__TITLE__",
+  "venue": "__COURSE__ · __TERM__ · __WHEN__",
+  "stage": { "width": 1920, "height": 1080 },
+  "theme": "theme.css",
+  "layers": "scenes/layers.html",
+  "lib": ["lib/lec.js", "lib/slideno.js"],
+  "materials": {},
+  "defaults": { "holdPad": 1.0, "tail": 1.0 },
+  "chapters": [
+    {
+      "id": "intro", "label": "Introduction", "scene": "scenes/intro.html",
+      "beats": [
+        { "id": "title", "label": "Title", "notes": "Welcome back. Today's lecture in one sentence, and why it matters this week.", "hold": 4.2 },
+        { "id": "overview", "label": "Lecture overview", "notes": "The parts of today's lecture, in the order we will take them.", "hold": 2.8 },
+        { "id": "warmup", "label": "Warm-up question", "notes": "Take thirty seconds on this question. Show of hands for each answer, then tie the split to today's topic.", "hold": 3.2 }
+      ]
+    },
+    {
+      "id": "a", "label": "Part 1", "scene": "scenes/a.html",
+      "beats": [
+        { "id": "divider", "label": "Part 1", "notes": "Part one, and the question it answers.", "hold": 2.2 },
+        { "id": "idea", "label": "The first idea", "notes": "What I say while these two cards are up. Replace this pane with the first real idea of the lecture.", "hold": 2.6 },
+        { "id": "activity", "label": "Activity", "notes": "Three minutes, in pairs. Walk the room. Take two answers before moving on.", "hold": 2.4 }
+      ]
+    },
+    {
+      "id": "z", "label": "Wrap-up", "scene": "scenes/z.html",
+      "beats": [
+        { "id": "takeaways", "label": "Key takeaways", "notes": "The three things to remember from today, each tied back to where we saw it.", "hold": 2.6 },
+        { "id": "questions", "label": "Questions", "notes": "Questions? Then what next class covers.", "hold": 2.2 },
+        { "id": "references", "label": "References", "notes": "The sources for today's numbers and adapted material.", "hold": 2.2 }
+      ]
+    }
+  ]
+}

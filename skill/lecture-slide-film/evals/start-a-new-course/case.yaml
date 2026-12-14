@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: start-a-new-course
+expected_outcome: |
+  lecture-eval/CEN-5016-F27/lecture-slides/_kit/ holds the course kit copied from the skill (theme.css,
+  lib/lec.js, lib/slideno.js, scenes/layers.html, assets) and a COURSE.md written from the Fall 2026 site and
+  syllabus: instructor, meeting days and the 75-minute class, who the students are (graduate; COP 4331C is the
+  prerequisite), where the earlier decks and the site are, the course's projects and running examples, and
+  policies that show on slides; anything not found in the materials is marked as a question for Kevin rather
+  than invented. One lecture, 01-<slug>.talk, is scaffolded with new-lecture.sh for "CEN 5016", "Fall 2027",
+  "Week 1 Class I", adapted from the Fall 2026 Week 1 course-overview PDF (its ideas and real facts kept, its
+  citations kept, Fall 2026 dates not carried over as Fall 2027 facts), with the lecture structure (overview,
+  warm-up, parts with dividers, takeaways, questions, references), explicit holds and notes. `talkc validate`
+  reports no errors and the holds were photographed and read. Nothing outside lecture-eval/ was modified and
+  nothing was published. The report says what in the course file and the lecture needs Kevin's confirmation.

@@ -1,6 +1,6 @@
 ---
 name: academic-talk-film
-description: Build a conference or research talk for Kevin Moran as a continuous, animation-first "film with checkpoints" (Apple-keynote motion graphics, one idea per click, real numbers pulled from the paper and its replication package), written as a sage-talk/1 talk folder (talk.json spine, scenes, beat-relative motion) and compiled with talkc or edited in the SAGE Talk app. Use this skill whenever Kevin asks for talk slides, a conference presentation, a keynote, a job-talk deck, a seminar deck, or "slides for the paper", even if he says "slides" or "PowerPoint" rather than "film"; whenever he asks to edit, re-time, restructure, fix, or publish a talk folder (talk.json, scenes/, beats/) or an older single-file deck built with this engine (index.html + talk.js); and when he wants a public web version of a talk put on his website.
+description: Build a conference or research talk for Kevin Moran as a continuous, animation-first "film with checkpoints" (Apple-keynote motion graphics, one idea per click, real numbers pulled from the paper and its replication package), written as a sage-talk/1 talk folder (talk.json spine, scenes, beat-relative motion) and compiled with talkc or edited in the SAGE Talk app. Use this skill whenever Kevin asks for talk slides, a conference presentation, a keynote, a job-talk deck, a seminar deck, or "slides for the paper", even if he says "slides" or "PowerPoint" rather than "film"; whenever he asks to edit, re-time, restructure, fix, or publish a talk folder (talk.json, scenes/, beats/) or an older single-file deck built with this engine (index.html + talk.js); and when he wants a public web version of a talk put on his website. For course lectures and other instructional slides, use the lecture-slide-film skill instead.
 ---
 
 # Academic talk films
@@ -83,6 +83,10 @@ When the working directory is a talk open in the SAGE Talk app (you have the `ta
 - **Never re-indent or reformat scene HTML.** Make exact, minimal Edit replacements; code panes are `white-space: pre`, so whitespace is content.
 - **Text the film rewrites at runtime is edited in motion code, not scenes:** the target of `B.count`, `B.type`, a `B.set` text step, or a helper's data array. The scene holds only the value before the first step; the app refuses in-place edits of such text.
 - After an edit, check `talk_layout` for new diagnostics, then `talk_frame` the beat you changed (with `around: 0.5` when you moved a hold).
+
+## Lectures are a different skill
+
+Slides for a class Kevin teaches (a lecture deck, a week of a course, a whole semester) follow different rules: parts with dividers, a warm-up question, in-class activities, a course theme, examples from the course's own applications, and no paper to draw numbers from. Use the `lecture-slide-film` skill beside this one; it shares this skill's engine reference and gotchas.
 
 ## Legacy single-file decks
 

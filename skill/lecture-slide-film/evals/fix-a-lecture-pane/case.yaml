@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: fix-a-lecture-pane
+expected_outcome: |
+  Only the copy under lecture-eval/ is changed. The "Coverage Is Not Correctness" pane is two beats: the first
+  brings in the code pane and the three number cards and holds; a new beat, inserted directly after it in
+  talk.json with its own id, label, explicit "hold" and first-person notes, brings in the explanation cards at
+  times relative to its own start. No motion for the cards remains in the first beat, no other beat's times were
+  changed, scene HTML was edited minimally (not re-indented), and the hold count rose by exactly one.
+  `talkc validate` reports no errors, and the two holds (and a frame just before the new one) were photographed
+  and read to confirm nothing arrives early. Nothing was published and the original deck is untouched.

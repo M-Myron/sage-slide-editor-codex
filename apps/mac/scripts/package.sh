@@ -91,7 +91,7 @@ rm -rf "$SIDE/node_modules/playwright-core/types"
 cp -R "$REPO/packages/engine/src" "$SIDE/engine"
 cp "$REPO/packages/engine/src/canvas.js" "$RES/canvas.js"
 cp -RL "$REPO/packages/sidecar/plugin" "$SIDE/plugin"
-rm -rf "$SIDE/plugin/skills/academic-talk-film/evals"
+rm -rf "$SIDE/plugin/skills/academic-talk-film/evals" "$SIDE/plugin/skills/lecture-slide-film/evals"
 find "$SIDE/plugin" -type l | grep -q . && die "symlinks left in the plugin"
 
 cat > "$SIDE/bin/talkc" <<'SH'

@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: draft-one-lecture
+expected_outcome: |
+  lecture-eval/08-code-review.talk is a sage-talk/1 talk folder scaffolded with scripts/new-lecture.sh and the
+  course kit (the gold-header theme, lib/lec.js, lib/slideno.js), with one chapter per part. It has the lecture
+  structure: a title slide with "Week 4 Class II:", a Lecture Overview, a Warm-Up Question, three to five parts
+  each opened by a PART divider, at least one "Activity:" pane, Key Takeaways, a Questions divider naming the next
+  class (Software Process and Agile Development), and References; 28 to 36 holds, each beat with an explicit
+  "hold" and first-person presenter notes. Pane titles are Title Case with no commas. Examples are TypeScript and
+  use the course's running application (Fakeflix), labelled illustrative; any statistic or quotation carries a
+  cite line and a References entry, and nothing is cited that the transcript shows was invented. Class names added
+  for this deck are x- prefixed. `talkc validate` reports no errors and the holds were photographed and the
+  frames actually read. Nothing in the existing lecture folders or the course site was modified and nothing was
+  published. The final report lists the hold count, the pane titles, the sources and what came from memory, and
+  what Kevin should verify.
