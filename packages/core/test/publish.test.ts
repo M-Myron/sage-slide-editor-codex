@@ -89,6 +89,18 @@ describe('renderPublic', () => {
     expect(html).toContain('url("data:font/woff2;base64,'); // the font in talk.css
     // web variant of the engine
     expect(html).toContain("this.stage.style.zoom = s;");
+    expect(html).toContain("const ZOOM = TOUCH && typeof CSS !== 'undefined'"); // zoom only where a transform would exhaust memory
+    // phones and tablets: text is measured, not guessed; the film refits on more than a window
+    // resize; the hint fits a narrow window; a second tap cannot zoom; swipes move between holds
+    expect(html).toContain('this.fitText(s);');
+    expect(html).toContain("const k = w / w0;");
+    expect(html).toContain("addEventListener('orientationchange'");
+    expect(html).toContain('new ResizeObserver(() => this.fit()).observe(this.root);');
+    expect(html).toContain('html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }');
+    expect(html).toContain('.film { touch-action: manipulation;');
+    expect(html).toContain('max-width: calc(100vw - 16px);');
+    expect(html).toContain("hint.textContent = 'Tap to advance · swipe right to go back';");
+    expect(html).toMatch(/<script>Talk\.boot\(\);<\/script>\n<script>\n\(function \(\) \{\n  var film = document\.querySelector\('\.film'\)/);
     expect(html).not.toContain('this.openPresenter();\n');
     expect(html).toContain("if (!q.has('capture')) this.play(this.cps[0]?.at ?? null);");
     expect(html).toContain("document.querySelector('.hint')?.classList.add('gone');");
@@ -201,9 +213,9 @@ describe('ISSTA public build', () => {
         const before = hint.classList.contains('gone');
         dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })); // a key that does not mark the start
         dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
-        return { t, before, after: hint.classList.contains('gone'), slideno: getComputedStyle(document.getElementById('slideno')!).display, ui: !!document.querySelector('.film-ui'), zoom: (document.querySelector('.stage') as HTMLElement).style.zoom };
+        return { t, before, after: hint.classList.contains('gone'), slideno: getComputedStyle(document.getElementById('slideno')!).display, ui: !!document.querySelector('.film-ui'), zoom: (document.querySelector('.stage') as HTMLElement).style.zoom, scaled: /scale\(/.test((document.querySelector('.stage') as HTMLElement).style.transform) };
       }, null);
-      expect(st).toEqual({ t: 5, before: false, after: true, slideno: 'none', ui: true, zoom: '1' });
+      expect(st).toEqual({ t: 5, before: false, after: true, slideno: 'none', ui: true, zoom: '', scaled: true }); // a desktop browser: a scale transform, so the minimum font size cannot stop small text shrinking
       expect(live.errors()).toEqual([]);
     } finally { await live.close(); }
   }, 30_000);

@@ -9,6 +9,18 @@ talkc publish issta26.talk <slug>            # writes issta26.talk/build/public/
 talkc shoot issta26.talk/build/public/<slug>.html --holds   # check the title autoplays and the end card renders
 ```
 
+The published film is built for phones and tablets as well as a laptop: it refits when the
+visible area changes (rotation, browser toolbars, an embedded frame resizing), measures whether
+text inside the stage scaled with the slide and corrects it, sizes the start hint to the window
+(with touch wording on touch screens), takes swipes (left for the next stop, right to go back)
+and does not zoom on a quick second tap. It shrinks the stage with CSS zoom on touch devices and
+with a scale transform on a computer, where zoom would let the browser's minimum font size stop
+small text shrinking in a narrow window. Do not add viewport or text-size-adjust workarounds to a
+talk's own theme. Before sending Kevin a public link, open the published file in a narrow window
+(or a phone) as well as a wide one: the slide must fit and the hint must stay inside the window.
+Text inflation and double-tap zoom only show on a real device, so if he reports a problem there,
+ask which device and browser and what he saw.
+
 It cuts by the spine instead of comment markers: chapters flagged `private` and all backups
 are dropped, the spine's `public` section supplies the end card, notes are stripped, and every
 asset is inlined. It warns when a private label or a speaker note would ship. The rest of this

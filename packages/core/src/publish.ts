@@ -11,7 +11,7 @@
 //             and the `public` block itself.
 //   editor    edit.js is not shipped. With text overrides (opts.overrides) a tiny id-keyed
 //             applier stands in for it; without, there is no overrides block at all.
-//   engine    talk.js: CSS zoom fit (iOS-safe), no presenter (N) or clock (T) keys, the title
+//   engine    talk.js: CSS zoom fit on touch devices (iOS-safe), scale transform elsewhere, no presenter (N) or clock (T) keys, the title
 //             build autoplays to the first hold (not under ?capture), the first keypress hides
 //             the hint. talk-layout.js: no editor hooks, no ?hide debug parameter.
 //   page      a hint pill, the slide counter hidden, controls visible while holding, end-card
@@ -79,23 +79,57 @@ const FIT_OLD = `    fit() {
       const s = Math.min(r.width / 1920, r.height / 1080);
       this.stage.style.transform = \`translate(-50%,-50%) scale(\${s})\`;
     }`;
-const FIT_NEW = `    // CSS zoom, not transform: scale, so composited layers shrink with the
-    // displayed size (a scale transform rasterizes every layer at 1920×1080 and
-    // iOS Safari kills the tab).
+const FIT_NEW = `    // On touch devices: CSS zoom, not transform: scale, so composited layers shrink with
+    // the displayed size (a scale transform rasterizes every layer at 1920×1080 and iOS
+    // Safari kills the tab). Everywhere else: a scale transform, because under zoom desktop
+    // Safari and Chrome still enforce their minimum font size (9px and 6px), so in a narrow
+    // window small text stops shrinking and spills out of the boxes around it.
     fit() {
       const r = this.root.getBoundingClientRect();
       const s = Math.min(r.width / 1920, r.height / 1080);
-      const ZOOM = typeof CSS !== 'undefined' && CSS.supports('zoom', '0.5');
-      const IOS = /Apple/.test(navigator.vendor) && navigator.maxTouchPoints > 1;
+      if (!(s > 0)) return;
+      const TOUCH = navigator.maxTouchPoints > 1 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+      const ZOOM = TOUCH && typeof CSS !== 'undefined' && CSS.supports('zoom', '0.5');
       if (ZOOM) {
         this.stage.style.transform = 'none';
         this.stage.style.zoom = s;
-        if (IOS) this.stage.style.webkitTextSizeAdjust = s * 100 + '%';
         this.stage.style.left = (r.width - 1920 * s) / 2 / s + 'px';
         this.stage.style.top = (r.height - 1080 * s) / 2 / s + 'px';
+        this.fitText(s);
       } else {
+        this.stage.style.zoom = ''; this.stage.style.webkitTextSizeAdjust = this.stage.style.textSizeAdjust = '';
         this.stage.style.left = '50%'; this.stage.style.top = '50%';
         this.stage.style.transform = \`translate(-50%,-50%) scale(\${s})\`;
+      }
+    }
+    // Text must shrink by the same factor as the boxes around it. Engines disagree about
+    // whether CSS zoom scales text on touch devices (iOS WebKit has needed text-size-adjust
+    // set to the zoom factor; Android inflates small text in wide blocks), and the answer has
+    // changed between OS releases. So do not guess from the user agent alone: start from the
+    // historical choice, measure how large text really is inside the stage against the same
+    // text outside it, and correct text-size-adjust until the ratio is the zoom factor.
+    fitText(s) {
+      const st = this.stage.style;
+      const IOS = /Apple/.test(navigator.vendor) && navigator.maxTouchPoints > 1;
+      const probe = (host) => {
+        const p = document.createElement('span');
+        p.textContent = 'MMMMMMMMMM'; p.setAttribute('aria-hidden', 'true');
+        p.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;font:100px/1 monospace;letter-spacing:0';
+        host.appendChild(p); return p;
+      };
+      const inside = this._probeIn || (this._probeIn = probe(this.stage));
+      const outside = this._probeOut || (this._probeOut = probe(this.root));
+      outside.style.webkitTextSizeAdjust = outside.style.textSizeAdjust = '100%';
+      let adjust = IOS ? s * 100 : 100;
+      for (let i = 0; i < 3; i++) {
+        st.webkitTextSizeAdjust = st.textSizeAdjust = adjust + '%';
+        const w0 = outside.getBoundingClientRect().width, w = inside.getBoundingClientRect().width;
+        if (!w0 || !w) return;
+        const k = w / w0;                       // how much the stage's text is really scaled
+        if (Math.abs(k / s - 1) < 0.06) return; // text and boxes agree
+        const next = adjust * s / k;
+        if (!(next > 0) || Math.abs(next - adjust) < 0.01) return; // the engine ignores the property
+        adjust = next;
       }
     }`;
 
@@ -107,6 +141,11 @@ export const TALK_JS_PATCHES: [string, string, string][] = [
   ['title autoplay',
     "      if (q.has('t')) return this.render(parseFloat(q.get('t')));\n      this.render(0);",
     "      if (q.has('t')) return this.render(parseFloat(q.get('t')));\n      this.render(0);\n      if (!q.has('capture')) this.play(this.cps[0]?.at ?? null);"],
+  // Phones change the visible area without a window resize: toolbars sliding away, rotation
+  // inside an embedded frame, a frame that gets its size after the film booted.
+  ['refit on more than resize',
+    "      addEventListener('resize', () => this.fit());",
+    "      addEventListener('resize', () => this.fit());\n      addEventListener('orientationchange', () => { setTimeout(() => this.fit(), 60); setTimeout(() => this.fit(), 400); });\n      addEventListener('pageshow', () => this.fit());\n      if (window.visualViewport) visualViewport.addEventListener('resize', () => this.fit());\n      if (window.ResizeObserver) new ResizeObserver(() => this.fit()).observe(this.root);"],
   ['hint dismissal',
     '    markStart() {\n      if (!this.started) { this.started = Date.now(); this.sync?.(); }\n    }',
     "    markStart() {\n      if (!this.started) { this.started = Date.now(); this.sync?.(); document.querySelector('.hint')?.classList.add('gone'); }\n    }"],
@@ -140,8 +179,41 @@ export const PUBLIC_CSS = `
 .hint { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 20; padding: 12px 22px; border-radius: 999px; background: rgba(20,20,22,.88); color: #f5f5f7; font: 600 15px var(--text); letter-spacing: .02em; transition: opacity .5s; pointer-events: none; backdrop-filter: blur(8px); }
 .hint.gone { opacity: 0; }
 #slideno { display: none; }
-@media (max-width: 900px) { .hint { font-size: 12px; padding: 9px 14px; bottom: 52px; white-space: nowrap; } }
+/* Phones and tablets. The start hint stays inside a narrow window (an embedded film can be 350px
+   wide); text outside the stage is never inflated; a quick second tap advances the film instead
+   of zooming the page; the scrub bar clears the home indicator. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { overscroll-behavior: none; }
+.film { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+@media (max-width: 900px) { .hint { box-sizing: border-box; left: 8px; right: 8px; width: fit-content; max-width: calc(100vw - 16px); margin: 0 auto; transform: none; white-space: normal; text-align: center; line-height: 1.3; font-size: clamp(9px, 2.9vw, 13px); padding: .6em 1.2em; bottom: max(8px, 7vh); letter-spacing: 0; } }
+.film-ui { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.film-rotate { display: none; }
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .film-rotate { display: block; position: fixed; left: 0; right: 0; top: calc(50% + 28.125vw + 14px); z-index: 19; text-align: center; font: 500 13px/1.3 var(--text); color: rgba(255,255,255,.62); pointer-events: none; }
+}
 `;
+
+/** Touch behaviour for the public film: a hint that fits a touch screen, a note for a phone held
+ *  upright, and swipes (left: next stop, right: previous). Taps keep working as before. */
+export const PUBLIC_TOUCH_JS = `(function () {
+  var film = document.querySelector('.film'), hint = document.querySelector('.hint');
+  if (!film) return;
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches && hint) hint.textContent = 'Tap to advance · swipe right to go back';
+  var note = document.createElement('div'); note.className = 'film-rotate'; note.textContent = 'Turn your phone sideways for a larger view'; film.appendChild(note);
+  var key = function (k) { dispatchEvent(new KeyboardEvent('keydown', { key: k })); };
+  var x0 = null, y0 = 0, t0 = 0;
+  film.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1 || e.target.closest('.film-ui, a')) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+  }, { passive: true });
+  film.addEventListener('touchend', function (e) {
+    if (x0 === null) return;
+    var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < 1.5 * Math.abs(dy) || Date.now() - t0 > 800) return;
+    if (hint) hint.classList.add('gone');
+    key(dx < 0 ? 'ArrowRight' : 'ArrowLeft');
+  }, { passive: true });
+})();`;
 
 export const HINT = '<div class="hint">Press space or tap to play to the next stop · ← back · F fullscreen</div>';
 
@@ -299,6 +371,9 @@ ${scriptSafe(trimEnd(layoutJs))}
 </script>
 ${scripts.map(script).join('\n')}
 <script>Talk.boot();</script>
+<script>
+${PUBLIC_TOUCH_JS}
+</script>
 </body>
 </html>
 `;
