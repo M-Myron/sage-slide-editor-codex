@@ -5,9 +5,35 @@
 1. **One hero per beat.** A line, a phone, a block of code, a number, a chart. It arrives, the words arrive beside it, the words leave, the hero transforms into the next beat. Never two competing objects.
 2. **One idea per click.** A hold is where he talks. If a segment contains two things he would explain separately, it is two holds. Builds (five steps, five tools, four implications) are one click per element, and nothing of element k+1 moves before the hold on element k.
 3. **Objects persist.** The phone that showed the bug stays and runs the test. The code pane that showed the original line mutates in place. Scenes change by transformation, not by cut.
-4. **Light stage, dark surprise.** White background, ink type, one accent gradient (`--a1` blue to `--a2` purple) for the question or the headline number. The "One more thing" chapter goes black and stays dark to the end, like a change of film stock.
+4. **Light stage, dark surprise.** White background, ink type, one accent gradient (`--a1` to `--a2`; blue to purple in the SAGE theme, Canaveral Blue to deep blue in the UCF theme) for the question or the headline number. The "One more thing" chapter goes black and stays dark to the end, like a change of film stock.
 5. **Real things.** The bug report is the real report. The test is the real UiAutomator script. The patch is the real diff. The counts come from the CSVs. Mocked UI is drawn to look like the real app (same colors, same strings) rather than a generic placeholder.
 6. **Say the fact.** Headlines are claims in his voice. No jokes as titles, no "Agenda", no bullet lists, no paragraphs. Captions are one sentence.
+7. **Polished objects, not drawings.** Every hero is an engine component (a card, a tile, a grid, a bar, the device) or a real artifact. Hand-drawn SVG line icons are out; Kevin called them cheap. A drawn icon is only acceptable in the filled `needg` style (white fill, 3 px ink stroke, one colored accent, a green check or red cross badge).
+8. **Minimal text.** Headline, at most one line under it, a small source line. No boxes of sentences, no rows of numbers in boxes. Numbers are counters, dot grids, bars and tiles; sentences are presenter notes.
+9. **Clean stage.** White by default; dark only for the "one more thing" passage and the close, or when he asks for a dark deck. No star fields, gradients or textures behind the content. A brand look (UCF SpaceU: Canaveral Blue `#4C9BD2` from ucf.edu/space) is applied as the accent and gradient on the clean stage, with logos in their own colors.
+
+## Components
+
+The idiom is shared; the inventory is per talk. Build each talk's own objects in the shared language, and reuse another deck's objects only when the content is the same (that paper's bug, patch or chart) or the block is generic (device, code pane, station track, slide counter).
+
+The shared language: white or `--panel` cards with a 20 to 28 px radius, a 1 px `--line` border and a soft shadow (`0 20px 50px rgba(0,0,0,.06)`); a header row with a colored dot or a chip; the engine's type scale inside; real strings, never lorem; one motion per object (a pill flips, a row lands, a line types, a shield pops, a square travels an `offset-path`).
+
+Objects built for past talks, as patterns to build from, not to copy:
+
+- **Report card** (`.report`): the issue as filed, with pills for bug, app, reproduced; expected and observed chips. Also used for an incident "as it happened" (XZ Utils, HackerBot-Claw) with a red top border.
+- **Patch card** (`.pcard`): tag with a colored dot, the diff, test pills that pop (pass green, fail red), one line of why. Two side by side show "both pass the tests".
+- **Station build** (`.stn` on a `.track` with a `.bugcard` that slides): one beat per station, each with its own micro-animation (progress bars, a check mark, highlighted lines, test chips, verdict marks). Used for "how a real bug is built" and for TrustRepair's three trust checks.
+- **Stat tiles** (`.tile-big`) that count from the previous year's value; **dot grids** (`.dots50`, `.grid46`) that pop in by category and go dark as conditions are added (the funnel); **stacked outcome bars** (`.brow`) built from the paper's table.
+- **Flip tiles** (`.tile` with `.f`/`.b`): a name on the front, the fact on the back, flipping as the pen or the beat reaches them (benchmarks; systemd, git and numpy revealing meson).
+- **Pipeline** (`.pst` stations with filled phase icons, a track, `.fsq` squares flowing along `offset-path`, red attack arcs drawn with `B.draw`, `.gate` bars, `.shield` icons, an attacker node): one diagram carrying a whole chapter, with attacks replayed as red squares that bounce off gates.
+- **Status cards** (`.repo`): a lock, owner and repository, a pipeline-run line, a pill that flips from passing to compromised by a `B.set` text and class step.
+- **Ledger** (`.ledger`): a small table whose rows land one by one with a green or red verdict pill, timed with the squares that cause them.
+- **Permissions pane** (`.perm`): a sandbox specification typing in line by line with `codepane.tline`, one line highlighted red, a verified mark that pops.
+- **Lab or person cards** (`.lab`): a round headshot with a white ring, a question in display type, the lab name in the accent color, the person.
+
+## Things Kevin has rejected
+
+A black-and-gold star-field stage. Hand-drawn SVG line icons (phones, cars, magnifiers, robots) as heroes. Three cards with a sentence each. Rows of percentages in boxes. The timeline stub drawn under the title headshots. Reusing one deck's objects for a new talk's chapters instead of building that talk's own.
 
 ## Type scale (talk.css)
 
@@ -25,7 +51,7 @@
 
 ## Beat patterns (with timings that felt right)
 
-**Title.** Eyebrow in (0.3), title word by word (`B.words`, stagger 0.09), gradient subtitle in with blur (1.9), author faces pop in staggered (`scale:.6`, stagger 0.07), authors line, logos. First hold at ~5 s. A timeline stroke may already start drawing under the title so the first chapter grows out of it.
+**Title.** Eyebrow in (0.3), title word by word (`B.words`, stagger 0.09), gradient subtitle in with blur (1.9), author faces pop in staggered (`scale:.6`, stagger 0.07), authors line, logos. First hold at ~5 s. Do not draw the timeline stub under the title: it runs through the headshots, and Kevin asked for it to go. The line starts drawing from its origin on the first click of the next chapter (`W.px(B, 0, 1280, …)`).
 
 **A line through history.** An SVG path drawn with `B.draw` across a `.world` layer that the "camera" pans (`transform: translateX`), milestones fading in beside it (`.ms` with year, name, one-line description), benchmark tiles blurring in. The line ends in a question mark drawn as a path.
 
