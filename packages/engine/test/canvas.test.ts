@@ -192,7 +192,7 @@ describe('undrawn drawings and objects in the page flow', () => {
 describe('text the film reveals word by word (compiled ISSTA title, B.words)', () => {
   const textMsgs = async (p: Page) => (await allMsgs(p)).filter((m) => m.type === 'text' || m.type === 'rebind');
   const wordsAnimated = (p: Page) => p.evaluate(() => {
-    const ws = [...document.querySelectorAll('#t-h .w')];
+    const ws = Array.from(document.querySelectorAll('#t-h .w'));
     const targets = new Set((window as any).T.anims.map((a: Animation) => (a.effect as KeyframeEffect).target));
     return ws.length > 0 && ws.every((w) => targets.has(w));
   });
