@@ -254,12 +254,37 @@
     visible(el) { return this.opacity(el) >= MIN_OPACITY; },
     /** True when the element draws something itself (text, an image, a background, a border). */
     paints(el) {
-      if (el instanceof SVGElement || /^(IMG|CANVAS|VIDEO|INPUT|TEXTAREA|IFRAME)$/.test(el.tagName)) return true;
+      if (el instanceof SVGElement) return this.inks(el);
+      if (/^(IMG|CANVAS|VIDEO|INPUT|TEXTAREA|IFRAME)$/.test(el.tagName)) return true;
       if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return true;
       const cs = getComputedStyle(el);
       const seen = (c) => !/^(transparent|rgba\(.*,\s*0\))$/.test(c);
       return seen(cs.backgroundColor) || cs.backgroundImage !== 'none' || cs.boxShadow !== 'none' ||
         ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs[`border${s}Width`]) > 0 && seen(cs[`border${s}Color`]));
+    },
+    /**
+     * True when an SVG element shows ink. A shape shows ink with a visible fill, or with a
+     * stroke that is not dashed away: B.draw hides a line it has not drawn yet behind a dash
+     * offset, so an undrawn icon is there and opaque but shows nothing. An <svg> or a group
+     * shows ink when a shape inside it does.
+     */
+    inks(el) {
+      const tag = el.tagName.toLowerCase();
+      if (tag === 'image' || tag === 'use' || tag === 'text' || tag === 'foreignobject') return true;
+      if (!(el instanceof SVGGeometryElement)) {
+        return [...el.querySelectorAll('path, line, polyline, polygon, rect, circle, ellipse, text, image, use, foreignObject')]
+          .some((n) => this.visible(n) && this.inks(n));
+      }
+      const cs = getComputedStyle(el);
+      const seen = (c) => !!c && c !== 'none' && !/^(transparent|rgba\(.*,\s*0\))$/.test(c);
+      if (seen(cs.fill) && parseFloat(cs.fillOpacity) > 0) return true;
+      if (!seen(cs.stroke) || !(parseFloat(cs.strokeWidth) > 0) || !(parseFloat(cs.strokeOpacity) > 0)) return false;
+      if (!cs.strokeDasharray || cs.strokeDasharray === 'none') return true;
+      const dash = parseFloat(cs.strokeDasharray), offset = parseFloat(cs.strokeDashoffset) || 0;
+      let length = Infinity;
+      try { length = el.getTotalLength(); } catch (err) { /* not measurable: assume it shows */ }
+      // One dash as long as the whole line, shifted entirely off it: nothing is drawn.
+      return !(dash >= length - 1 && offset >= dash - 0.5);
     },
     isBackground(el) { const r = this.rectOf(el); return r.w >= W * 0.98 && r.h >= H * 0.98; },
     selectable(el) {

@@ -44,9 +44,31 @@ const SYNTHETIC = `<!doctype html><html><head><meta charset="utf-8"><link rel="s
   window.__clicks = 0; stage.addEventListener('click', () => window.__clicks++);
 </script></body></html>`;
 
+// An undrawn line icon over a box (B.draw hides a line it has not drawn yet behind a dash
+// offset), and a title in the page flow of a centred column.
+const FLOW = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${path.join(SRC, 'talk.css')}">
+<style>body{font-size:16px} #icon path{fill:none;stroke:#09f;stroke-width:4}</style></head><body>
+<div class="film"><div class="stage">
+  <div class="scene" id="s1">
+    <div id="under" style="position:absolute;left:100px;top:100px;width:400px;height:400px;background:#c33"></div>
+    <div id="icon" style="position:absolute;left:100px;top:100px;width:400px;height:400px"><svg viewBox="0 0 100 100" style="width:100%;height:100%">
+      <path id="line" d="M 0 50 L 100 50" style="stroke-dasharray:100 200;stroke-dashoffset:100"/></svg></div>
+    <div id="col" style="position:absolute;left:800px;top:300px;width:800px;display:flex;flex-direction:column;align-items:center">
+      <h1 id="flow" style="margin:0;font-size:60px">In the flow</h1>
+      <p id="flow2" style="margin:20px 0 0;font-size:30px">Below it</p>
+    </div>
+  </div>
+</div></div>
+<script>
+  const stage = document.querySelector('.stage');
+  const fit = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')'; };
+  fit(); addEventListener('resize', fit);
+</script></body></html>`;
+
 beforeAll(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sage-canvas-'));
   fs.writeFileSync(path.join(tmp, 'synthetic.html'), SYNTHETIC);
+  fs.writeFileSync(path.join(tmp, 'flow.html'), FLOW);
   await run(process.execPath, [path.join(REPO, 'packages/core/src/cli.ts'), 'build', path.join(REPO, 'fixtures/issta26'), '--out', path.join(tmp, 'build')]);
   browser = await webkit.launch();
 });
@@ -129,6 +151,21 @@ describe('hit testing', () => {
     expect(await hit(p, ex, ey)).not.toBe('c1-eye');
     await p.close();
   });
+});
+
+describe('undrawn drawings', () => {
+  it('an icon whose lines are not drawn yet does not cover what is under it', async () => {
+    const p = await open(path.join(tmp, 'flow.html'));
+    expect(await hit(p, 300, 300)).toBe('under');
+    expect(await hit(p, 300, 200)).toBe('under');
+    await p.evaluate(() => { document.getElementById('line')!.style.strokeDashoffset = '0'; }); // drawn now
+    expect(await hit(p, 300, 300)).toBe('icon');
+    expect(await hit(p, 300, 200)).toBe('icon'); // inside the drawing's box, off its line
+    await p.evaluate(() => { document.getElementById('line')!.style.strokeDashoffset = '40'; }); // part drawn
+    expect(await hit(p, 300, 200)).toBe('icon');
+    await p.close();
+  });
+
 });
 
 describe('selection, move and resize', () => {
