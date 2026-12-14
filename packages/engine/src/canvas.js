@@ -1006,7 +1006,8 @@
     },
 
     /**
-     * Normalises what the browser's editing wrote: <font color> becomes a span with a color,
+     * Normalises what the browser's editing wrote: white-space styles the browser copied onto new
+     * elements go, <font color> becomes a span with a color,
      * rgb() colours become hex, empty style attributes go, a trailing <br> the browser added
      * goes, and non-breaking spaces the browser used for typed spaces become spaces.
      */
@@ -1018,6 +1019,10 @@
         f.replaceWith(s);
       }
       for (const n of [...el.querySelectorAll('[style]')]) {
+        // Typing over styled words, WebKit wraps the new text in a span that copies their
+        // white-space (nowrap, pre). Nobody chose it, and kept in the source it turns typed
+        // line breaks into real ones: drop it from what the browser added.
+        if (!old(n)) for (const prop of ['white-space', 'white-space-collapse', 'text-wrap', 'text-wrap-mode']) n.style.removeProperty(prop);
         const raw = n.getAttribute('style');
         if (!raw.trim()) { n.removeAttribute('style'); continue; }
         if (old(n) && !/rgba?\(/.test(raw)) continue; // as written in the source
