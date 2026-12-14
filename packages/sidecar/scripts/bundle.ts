@@ -33,7 +33,7 @@ const playwrightCore: Plugin = {
  * import.meta.url is the bundle's, so that guard would fire in main.mjs too (core's index
  * re-exports the CLI). Strip it; src/talkc.ts calls main() itself.
  */
-const CLI_GUARD = 'if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {';
+const CLI_GUARD = 'if (process.argv[1] && realOrSame(process.argv[1]) === realOrSame(fileURLToPath(import.meta.url))) {';
 const cliGuard: Plugin = {
   name: 'cli-guard',
   setup(b) {
