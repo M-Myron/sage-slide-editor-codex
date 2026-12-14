@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.ts';
 import { ISSTA } from './helpers.ts';
@@ -23,6 +25,17 @@ describe('talkc', () => {
     expect(main(['frobnicate', 'x'], a.io)).toBe(2);
     expect(main(['layout', 'x', '--nope'], a.io)).toBe(2);
     expect(main(['--help'], a.io)).toBe(0);
+  });
+
+  it('runs when started through a symlinked folder (talkc did nothing and exited 0)', () => {
+    const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'talkc-link-'));
+    try {
+      fs.symlinkSync(src, path.join(dir, 'src'));
+      const r = spawnSync(process.execPath, [path.join(dir, 'src/cli.ts'), '--help'], { encoding: 'utf8' });
+      expect(r.status).toBe(0);
+      expect(r.stdout + r.stderr).toContain('usage: talkc');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
   it('layout prints the hold list like ?cplist', () => {

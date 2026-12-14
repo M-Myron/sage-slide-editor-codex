@@ -186,6 +186,9 @@ async function shoot(target: string, p: Parsed, out: string | undefined, io: Io)
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Run when started as a program. Node reports this module by its real path, so compare real
+// paths: started through a symlinked folder, the two spellings differ and talkc did nothing.
+const realOrSame = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+if (process.argv[1] && realOrSame(process.argv[1]) === realOrSame(fileURLToPath(import.meta.url))) {
   Promise.resolve(main(process.argv.slice(2))).then((code) => { process.exitCode = code; });
 }
