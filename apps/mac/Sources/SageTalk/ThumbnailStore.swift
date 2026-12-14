@@ -35,6 +35,7 @@ final class ThumbnailStore {
     @ObservationIgnored private var queue: [Hold] = []
     @ObservationIgnored private var renderer: FilmView?
     @ObservationIgnored private var window: NSWindow?
+    @ObservationIgnored private var moveObserver: NSObjectProtocol?
     @ObservationIgnored private var rendererHash: String?
 
     /// SAGE_THUMB_TRACE=1: timings on stderr (open, film boot, each frame).
@@ -92,6 +93,8 @@ final class ThumbnailStore {
     func close() {
         cache = nil; film = nil; filmHash = nil
         images = [:]; freshKeys = []; requested = [:]; queue = []; holds = []
+        if let moveObserver { NotificationCenter.default.removeObserver(moveObserver) }
+        moveObserver = nil
         window?.close(); window = nil; renderer = nil; rendererHash = nil
     }
 
@@ -178,16 +181,27 @@ final class ThumbnailStore {
 
     /// The hidden web view, loaded with this film. It lives in a borderless window parked far
     /// off screen: it never shows, never takes focus, and the app does not activate for it.
+    /// The window is also fully transparent. macOS moves a window that lies wholly off screen
+    /// back onto a display when the screens change (presenting hides the menu bar and the
+    /// Dock), and the window must stay invisible there too. A move sends it back.
     private func renderer(for film: URL, hash: String) async -> FilmView? {
         if renderer == nil {
             let frame = NSRect(x: 0, y: 0, width: 960, height: 540)
+            let parked = frame.offsetBy(dx: -20000, dy: -20000)
             let r = FilmView(frame: frame)
-            let w = NSWindow(contentRect: frame.offsetBy(dx: -20000, dy: -20000), styleMask: [.borderless],
-                             backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: parked, styleMask: [.borderless], backing: .buffered, defer: false)
             w.isReleasedWhenClosed = false
             w.ignoresMouseEvents = true
+            w.alphaValue = 0
+            w.hasShadow = false
+            w.collectionBehavior = [.transient, .ignoresCycle, .stationary]
             w.contentView = r.webView
             w.orderBack(nil)
+            moveObserver = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: w, queue: .main) { [weak w] _ in
+                MainActor.assumeIsolated {
+                    if let w, w.frame.origin != parked.origin { w.setFrameOrigin(parked.origin) }
+                }
+            }
             renderer = r
             window = w
         }
