@@ -153,7 +153,7 @@ describe('hit testing', () => {
   });
 });
 
-describe('undrawn drawings', () => {
+describe('undrawn drawings and objects in the page flow', () => {
   it('an icon whose lines are not drawn yet does not cover what is under it', async () => {
     const p = await open(path.join(tmp, 'flow.html'));
     expect(await hit(p, 300, 300)).toBe('under');
@@ -166,6 +166,27 @@ describe('undrawn drawings', () => {
     await p.close();
   });
 
+  it('dragging an object in the page flow moves it by a relative offset', async () => {
+    const p = await open(path.join(tmp, 'flow.html'));
+    const before = await p.evaluate(() => document.getElementById('flow2')!.getBoundingClientRect().top);
+    const r = await p.evaluate(() => { const b = (window as any).SageCanvas.rectOf(document.getElementById('flow')); return [b.x + b.w / 2, b.y + b.h / 2]; });
+    const from = await at(p, r[0]!, r[1]!);
+    await p.evaluate(() => (window as any).SageCanvas.select('flow')); // the column is the group: the title is inside it
+    await msgs(p);
+    await drag(p, from, 40, 25, true);
+    const m = (await msgs(p)).filter((x) => x.type === 'move');
+    expect(m).toEqual([{ type: 'move', id: 'flow', left: 40, top: 25, position: 'relative' }]);
+    expect(await p.evaluate(() => getComputedStyle(document.getElementById('flow')!).position)).toBe('relative');
+    // the rest of the column stays where it was
+    expect(await p.evaluate(() => document.getElementById('flow2')!.getBoundingClientRect().top)).toBe(before);
+    // a second drag continues from the offset; the arrow keys too
+    await drag(p, { x: from.x + 40, y: from.y + 25 }, 10, 0, true);
+    expect((await msgs(p)).filter((x) => x.type === 'move')).toEqual([{ type: 'move', id: 'flow', left: 50, top: 25 }]);
+    await p.evaluate(() => { (window as any).SageCanvas.select('flow2'); (window as any).SageCanvas.key('ArrowDown'); });
+    await p.waitForTimeout(120);
+    expect((await msgs(p)).filter((x) => x.type === 'move')).toEqual([{ type: 'move', id: 'flow2', left: 0, top: 1, position: 'relative' }]);
+    await p.close();
+  });
 });
 
 describe('selection, move and resize', () => {
@@ -319,7 +340,7 @@ describe('selection, move and resize', () => {
     await p.close();
   });
 
-  it('static elements are selected but not moved; a click without a drag sends no move', async () => {
+  it('inline elements are selected but not moved; a click without a drag sends no move', async () => {
     const p = await open(path.join(tmp, 'synthetic.html'));
     await drag(p, await at(p, 1410, 305), 50, 50);
     const m = await msgs(p);
@@ -346,7 +367,7 @@ describe('drill-down (Keynote groups)', () => {
     await click(p, T);
     expect(await current(p)).toBe('card>div.ttl');
     const m = (await msgs(p)).at(-1)!;
-    expect(sel(m)).toMatchObject({ type: 'select', id: 'card>div.ttl', tag: 'div', editable: true, html: 'Card title', movable: false });
+    expect(sel(m)).toMatchObject({ type: 'select', id: 'card>div.ttl', tag: 'div', editable: true, html: 'Card title', movable: true });
     await click(p, T);
     expect(await p.evaluate(() => document.querySelector('#card .ttl')!.getAttribute('contenteditable'))).toBe('true');
     await p.keyboard.type('!'); // at the click point

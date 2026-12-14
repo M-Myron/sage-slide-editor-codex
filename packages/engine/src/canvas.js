@@ -16,8 +16,10 @@
 //   {type: 'select', id: null}                                  selection cleared
 //   {type: 'select', id, tag, left, top, width, height, fontSize, movable, editable, html, src,
 //    rect, text}                  text: {bold, italic, underline, color, align, family} (computed)
-//   {type: 'move', id, left, top}                               drag ended, or nudges settled
-//   {type: 'resize', id, left, top, width, height}              handle drag ended
+//   {type: 'move', id, left, top[, position]}                   drag ended, or nudges settled
+//   {type: 'resize', id, left, top, width, height[, position]}  handle drag ended
+//                                                               position 'relative': the object
+//                                                               was in the page flow
 //   {type: 'text', id, html}                                    in-place text committed (changed)
 //   {type: 'style', id, style}                                  a format change for the whole element
 //                                                               (setStyle keys: fontWeight, color, ...)
@@ -231,9 +233,11 @@
     /** CSS box: left/top as the element's inline-positioning values, width/height in CSS px. */
     box(el) {
       const cs = getComputedStyle(el);
-      let left = parseFloat(cs.left), top = parseFloat(cs.top);
-      if (!Number.isFinite(left)) left = el.offsetLeft ?? 0;
-      if (!Number.isFinite(top)) top = el.offsetTop ?? 0;
+      // An object in the page flow moves by a relative offset, which starts at 0.
+      const flow = cs.position === 'static' || cs.position === 'relative';
+      let left = cs.position === 'static' ? NaN : parseFloat(cs.left), top = cs.position === 'static' ? NaN : parseFloat(cs.top);
+      if (!Number.isFinite(left)) left = flow ? 0 : el.offsetLeft ?? 0;
+      if (!Number.isFinite(top)) top = flow ? 0 : el.offsetTop ?? 0;
       const r = this.rectOf(el), u = this.unit(el);
       const width = el.offsetWidth ?? r.w / u, height = el.offsetHeight ?? r.h / u;
       return { left, top, width, height };
@@ -291,7 +295,17 @@
       return !!(el && el.id && el !== this.stage && this.stage.contains(el) && !el.classList.contains('scene') &&
         !el.closest('#slideno') && !this.isBackground(el) && this.visible(el));
     },
-    movable(el) { return !(el instanceof SVGElement) && getComputedStyle(el).position !== 'static'; },
+    /**
+     * Any object outside an SVG drawing moves, except inline markup inside a line of text. One
+     * in the page flow moves by a relative offset.
+     */
+    movable(el) {
+      if (el instanceof SVGElement) return false;
+      const cs = getComputedStyle(el);
+      return cs.position !== 'static' || cs.display !== 'inline';
+    },
+    /** True when the element sits in the page flow: a move makes it position:relative. */
+    inFlow(el) { return getComputedStyle(el).position === 'static'; },
     editable(el) {
       if (el instanceof SVGElement || el.closest('svg') || !el.textContent.trim()) return false;
       const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
@@ -672,7 +686,7 @@
     startDrag(e, el, handle, { was = false, deeper = null } = {}) {
       this.drag = {
         el, handle, x0: e.clientX, y0: e.clientY, moved: false, pointerId: e.pointerId, wasSelected: was, deeper,
-        box: this.box(el), rect: this.rectOf(el), unit: this.unit(el), canMove: this.movable(el),
+        box: this.box(el), rect: this.rectOf(el), unit: this.unit(el), canMove: this.movable(el), flow: this.inFlow(el),
       };
       try { e.target.setPointerCapture?.(e.pointerId); } catch (err) { /* synthetic events */ }
     },
@@ -698,6 +712,7 @@
       const r = d.handle ? this.resizeTo(d, dx, dy, mods) : this.moveTo(d, dx, dy, mods);
       d.result = r;
       const s = d.el.style;
+      if (d.flow) s.position = 'relative';
       s.left = `${r.left}px`; s.top = `${r.top}px`;
       if (d.handle) { s.width = `${r.width}px`; s.height = `${r.height}px`; }
       this.hud(d.handle ? `W ${r.width}   H ${r.height}` : `X ${r.left}   Y ${r.top}`, e.clientX, e.clientY);
@@ -783,9 +798,9 @@
         this.update();
         return;
       }
-      const r = d.result, id = this.keyOf(d.el);
-      if (d.handle) this.post({ type: 'resize', id, left: r.left, top: r.top, width: r.width, height: r.height });
-      else if (r.left !== round(d.box.left) || r.top !== round(d.box.top)) this.post({ type: 'move', id, left: r.left, top: r.top });
+      const r = d.result, id = this.keyOf(d.el), pos = d.flow ? { position: 'relative' } : {};
+      if (d.handle) this.post({ type: 'resize', id, left: r.left, top: r.top, width: r.width, height: r.height, ...pos });
+      else if (r.left !== round(d.box.left) || r.top !== round(d.box.top)) this.post({ type: 'move', id, left: r.left, top: r.top, ...pos });
       this.update();
     },
 
@@ -910,9 +925,10 @@
     nudgeBy(dx, dy) {
       const el = this.el(this.sel);
       if (!el || !this.movable(el)) return;
-      const n = this.nudge && this.nudge.el === el ? this.nudge : { el, from: this.box(el) };
+      const n = this.nudge && this.nudge.el === el ? this.nudge : { el, from: this.box(el), flow: this.inFlow(el) };
       n.left = (n.left ?? round(n.from.left)) + dx;
       n.top = (n.top ?? round(n.from.top)) + dy;
+      if (n.flow) el.style.position = 'relative';
       el.style.left = `${n.left}px`;
       el.style.top = `${n.top}px`;
       clearTimeout(n.timer);
@@ -926,7 +942,9 @@
       if (!n) return;
       clearTimeout(n.timer);
       this.nudge = null;
-      if (n.left !== round(n.from.left) || n.top !== round(n.from.top)) this.post({ type: 'move', id: this.keyOf(n.el), left: n.left, top: n.top });
+      if (n.left !== round(n.from.left) || n.top !== round(n.from.top)) {
+        this.post({ type: 'move', id: this.keyOf(n.el), left: n.left, top: n.top, ...(n.flow ? { position: 'relative' } : {}) });
+      }
     },
 
     // --- text -------------------------------------------------------------------------------
