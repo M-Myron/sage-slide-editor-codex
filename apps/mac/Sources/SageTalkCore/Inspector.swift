@@ -187,7 +187,11 @@ public enum CanvasMessage: Equatable, Sendable {
     /// `position` is "relative" when the object sat in the page flow (nil otherwise).
     case move(id: String, left: Double, top: Double, position: String? = nil)
     case resize(id: String, left: Double, top: Double, width: Double, height: Double, position: String? = nil)
-    case text(id: String, html: String)
+    /// `rebind`: the edit replaced parts of the text the film animates (the words of a
+    /// word-by-word reveal), so the film must reload for its animations to find them.
+    case text(id: String, html: String, rebind: Bool = false)
+    /// An edit replaced animated parts and was then cancelled: reload the film.
+    case rebind
     /// A format command for the whole element (already applied in the page).
     case style(id: String, style: StyleArgs)
     /// The caret went into #id's text (nil: left it).
@@ -221,7 +225,7 @@ public enum CanvasMessage: Equatable, Sendable {
             return .resize(id: id, left: l, top: t, width: w, height: h, position: body["position"] as? String)
         case "text":
             guard let id, let html = body["html"] as? String else { return nil }
-            return .text(id: id, html: html)
+            return .text(id: id, html: html, rebind: body["rebind"] as? Bool ?? false)
         case "style":
             guard let id, let raw = body["style"] as? [String: Any], !raw.isEmpty,
                   let style: StyleArgs = decode(raw) else { return nil }
@@ -234,6 +238,8 @@ public enum CanvasMessage: Equatable, Sendable {
         case "rect":
             guard let id, let raw = body["rect"] as? [String: Any], let rect: CanvasRect = decode(raw) else { return nil }
             return .rect(id: id, rect: rect)
+        case "rebind":
+            return .rebind
         case "refused":
             guard let id else { return nil }
             return .refused(id: id, reason: body["reason"] as? String ?? "")
@@ -249,13 +255,22 @@ public enum CanvasMessage: Equatable, Sendable {
         return try? JSONDecoder().decode(T.self, from: data)
     }
 
+    /// True when the film must reload after this message's edit (see `text`'s `rebind`).
+    public var needsReload: Bool {
+        switch self {
+        case .text(_, _, let rebind): rebind
+        case .rebind: true
+        default: false
+        }
+    }
+
     /// The source edit a canvas change asks for.
     public var editOp: EditOp? {
         switch self {
-        case .select, .refused, .editing, .format, .rect, .playing: nil
+        case .select, .refused, .editing, .format, .rect, .playing, .rebind: nil
         case .move(let id, let l, let t, let p): .setStyle(id: id, style: .px(left: l, top: t, position: p))
         case .resize(let id, let l, let t, let w, let h, let p): .setStyle(id: id, style: .px(left: l, top: t, width: w, height: h, position: p))
-        case .text(let id, let html): .setText(id: id, html: html)
+        case .text(let id, let html, _): .setText(id: id, html: html)
         case .style(let id, let style): .setStyle(id: id, style: style)
         }
     }

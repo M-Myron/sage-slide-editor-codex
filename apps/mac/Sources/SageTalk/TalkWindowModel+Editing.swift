@@ -74,10 +74,13 @@ extension TalkWindowModel {
             if state.id == textEditing { textState = state }
         case .playing(let p):
             playing = p
+        case .rebind:
+            reloadCanvas()
         case .refused(let id, _):
             status = "\(CanvasObject.describe(id)) holds other blocks: click it again to select the text inside, or double-click the text."
         default:
-            if let op = msg.editOp { Task { await applyNow(op, fromCanvas: true) } }
+            // An edit that replaced animated parts reloads the film when its rebuild arrives.
+            if let op = msg.editOp { Task { await applyNow(op, fromCanvas: !msg.needsReload) } }
         }
     }
 
@@ -124,7 +127,7 @@ extension TalkWindowModel {
         guard textEditing != nil else { return }
         let msg = await canvas.takeCanvasText()
         textEditing = nil; textState = nil
-        if let op = msg?.editOp { _ = await perform(op, fromCanvas: true) }
+        if let msg, let op = msg.editOp { _ = await perform(op, fromCanvas: !msg.needsReload) }
     }
 
     func undo() {

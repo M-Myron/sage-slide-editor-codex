@@ -252,11 +252,12 @@ element without an id that the user drilled into (a card's title), its element a
 | `select` | `{id: null}` or `{id, tag, left, top, width, height, fontSize, movable, editable, html, src, rect, text: {bold, italic, underline, color, align, family}}` | shows it in the inspector and the format bar |
 | `move` | `{id, left, top, position?}` (drag end, or arrow nudges after 300 ms of quiet; `position: 'relative'` when the object sat in the page flow) | `setStyle {left, top, position?}` |
 | `resize` | `{id, left, top, width, height, position?}` | `setStyle {left, top, width, height, position?}` |
-| `text` | `{id, html}` (in-place edit committed and changed; inline `<b>/<i>/<u>` and `<span style="color:…">` from the format bar included) | `setText` |
+| `text` | `{id, html, rebind?}` (in-place edit committed and changed; inline `<b>/<i>/<u>` and `<span style="color:…">` from the format bar included; text a word-by-word reveal animates comes back as one `<span class="w">` per word, and `rebind: true` says the edit replaced parts the film animates) | `setText`; with `rebind` the film reloads after the rebuild |
 | `style` | `{id, style}` (a format command for the whole element: `fontWeight`, `fontStyle`, `textDecoration`, `color`, `textAlign`, `fontSize`, `fontFamily`; already applied in the page) | `setStyle` |
 | `editing` | `{id}` (the caret went into #id's text) or `{id: null}` (left it) | routes ⌘Z to the text's own undo |
 | `format` | `{id, bold, italic, underline, color, range}` (the text selection's formatting while editing) | the format bar's state |
 | `rect` | `{id, rect}` (the selection's box on screen changed) | moves the format bar |
+| `rebind` | `{}` (an edit that replaced animated parts was cancelled or typed back) | reloads the film |
 | `refused` | `{id, reason: 'block-children'}` | says to click again to select the text inside |
 
 The app drives it with `SageCanvas.enable()`, `disable()`, `select(id, {silent})` (restores

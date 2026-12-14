@@ -20,13 +20,17 @@
 //   {type: 'resize', id, left, top, width, height[, position]}  handle drag ended
 //                                                               position 'relative': the object
 //                                                               was in the page flow
-//   {type: 'text', id, html}                                    in-place text committed (changed)
+//   {type: 'text', id, html[, rebind]}                          in-place text committed (changed); rebind:
+//                                                               it replaced parts the film animates
 //   {type: 'style', id, style}                                  a format change for the whole element
 //                                                               (setStyle keys: fontWeight, color, ...)
 //   {type: 'editing', id}                                       the caret went into #id's text (id null: left it)
 //   {type: 'format', id, bold, italic, underline, color, range} the text selection's formatting while editing
 //   {type: 'rect', id, rect}                                    the selected element's client box changed
 //   {type: 'playing', playing}                                  the film started or stopped (overlay hidden or back)
+//   {type: 'rebind'}                                            an in-place edit replaced parts the
+//                                                               film animates and then was cancelled
+//                                                               or typed back: reload the film
 //   {type: 'refused', id, reason}                               'block-children': text edit refused
 //
 // Selection (Keynote): a click selects the OUTERMOST object under the pointer (a card, not its
@@ -961,7 +965,10 @@
       if (id !== this.sel) this.select(id);
       this.flushNudge();
       const before = new Set(el.querySelectorAll('*'));
-      const ed = { el, orig: el.innerHTML, range: null, old: (n) => before.has(n) };
+      const ed = {
+        el, orig: el.innerHTML, range: null, old: (n) => before.has(n),
+        words: !!el.querySelector('.w'), inner: this.animatedInside(el),
+      };
       ed.onPaste = (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData?.getData('text/plain') ?? '').replace(/\s*\n\s*/g, ' ')); };
       ed.onDrop = (e) => e.preventDefault();
       ed.onInput = () => this.update();
@@ -1052,15 +1059,19 @@
       if (!this.editing) return null;
       const ed = this.endText(), el = ed.el;
       this.sanitize(el, ed);
+      if (el.innerHTML === ed.orig) return null; // unchanged: the elements inside are the film's own
+      if (ed.words) this.rewrapWords(el);
       const html = el.innerHTML;
-      if (html === ed.orig) return null;
+      if (html === ed.orig) { if (ed.inner) this.post({ type: 'rebind' }); return null; }
       if ([...el.querySelectorAll('*')].some((c) => !INLINE.has(c.tagName))) {
         el.innerHTML = ed.orig;
         this.update();
         this.post({ type: 'refused', id: this.keyOf(el), reason: 'block-children' });
         return null;
       }
-      const msg = { type: 'text', id: this.keyOf(el), html };
+      // Parts inside the text that the film animates (a word-by-word reveal) are new elements
+      // now: the host reloads the film so its animations attach to them.
+      const msg = { type: 'text', id: this.keyOf(el), html, ...(ed.inner ? { rebind: true } : {}) };
       if (post) this.post(msg);
       this.update();
       return msg;
@@ -1072,8 +1083,47 @@
     cancelText() {
       if (!this.editing) return;
       const ed = this.endText();
-      ed.el.innerHTML = ed.orig;
+      // Put back what was there only when the typing changed it: rewriting the HTML replaces
+      // the elements inside, and the film's animations of them would be lost.
+      if (ed.el.innerHTML !== ed.orig) {
+        ed.el.innerHTML = ed.orig;
+        if (ed.inner) this.post({ type: 'rebind' });
+      }
       this.update();
+    },
+
+    /** True when the film animates an element inside `el` (the words of a word-by-word reveal). */
+    animatedInside(el) {
+      return !!window.T?.anims?.some((a) => { const t = a.effect?.target; return t && t !== el && el.contains(t); });
+    },
+
+    /**
+     * Text that B.words reveals is one <span class="w"> per word. Typing over it leaves plain
+     * text (or a word span holding several words), and the reveal has nothing to animate. After
+     * an edit the words are split again: every word, with the space after it, in its own span,
+     * inside whatever formatting it has.
+     */
+    rewrapWords(el) {
+      for (const w of [...el.querySelectorAll('.w')]) {
+        w.classList.remove('w');
+        if (!w.classList.length) w.removeAttribute('class');
+        if (w.tagName === 'SPAN' && !w.attributes.length) w.replaceWith(...w.childNodes);
+      }
+      el.normalize();
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), texts = [];
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) texts.push(t);
+      for (const t of texts) {
+        if (!t.data.trim()) continue;
+        const f = document.createDocumentFragment(), lead = /^\s*/.exec(t.data)[0];
+        if (lead) f.append(lead);
+        for (const word of t.data.slice(lead.length).match(/\S+\s*/g) || []) {
+          const w = document.createElement('span');
+          w.className = 'w';
+          w.textContent = word;
+          f.append(w);
+        }
+        t.replaceWith(f);
+      }
     },
 
     onSelectionChange() {

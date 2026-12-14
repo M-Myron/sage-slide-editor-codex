@@ -189,6 +189,65 @@ describe('undrawn drawings and objects in the page flow', () => {
   });
 });
 
+describe('text the film reveals word by word (compiled ISSTA title, B.words)', () => {
+  const textMsgs = async (p: Page) => (await allMsgs(p)).filter((m) => m.type === 'text' || m.type === 'rebind');
+  const wordsAnimated = (p: Page) => p.evaluate(() => {
+    const ws = [...document.querySelectorAll('#t-h .w')];
+    const targets = new Set((window as any).T.anims.map((a: Animation) => (a.effect as KeyframeEffect).target));
+    return ws.length > 0 && ws.every((w) => targets.has(w));
+  });
+
+  it('typing over the title splits it into words again and asks the host to reload the film', async () => {
+    const p = await open(path.join(tmp, 'build/index.html'));
+    await p.evaluate(() => (window as any).T.seek(5));
+    expect(await wordsAnimated(p)).toBe(true);
+    await p.evaluate(() => (window as any).SageCanvas.beginText('t-h', 'all'));
+    await p.keyboard.type('Hello brave world');
+    await p.evaluate(() => (window as any).SageCanvas.commitText());
+    expect(await textMsgs(p)).toEqual([{ type: 'text', id: 't-h', html: '<span class="w">Hello </span><span class="w">brave </span><span class="w">world</span>', rebind: true }]);
+    await p.close();
+  });
+
+  it('keeps formatting and line breaks around the words', async () => {
+    const p = await open(path.join(tmp, 'build/index.html'));
+    await p.evaluate(() => (window as any).T.seek(5));
+    await p.evaluate(() => {
+      const C = (window as any).SageCanvas;
+      C.beginText('t-h', 'end');
+      document.getElementById('t-h')!.innerHTML = 'Promises &amp; Perils: <b>Software Security</b><br>in the Age';
+      C.commitText();
+    });
+    expect((await textMsgs(p))[0]!.html).toBe(
+      '<span class="w">Promises </span><span class="w">&amp; </span><span class="w">Perils: </span><b><span class="w">Software </span><span class="w">Security</span></b><br><span class="w">in </span><span class="w">the </span><span class="w">Age</span>');
+    await p.close();
+  });
+
+  it('leaving the text unchanged, or cancelling before typing, keeps the film\'s own words', async () => {
+    const p = await open(path.join(tmp, 'build/index.html'));
+    await p.evaluate(() => (window as any).T.seek(5));
+    await p.evaluate(() => { const C = (window as any).SageCanvas; C.beginText('t-h', 'end'); C.commitText(); });
+    await p.evaluate(() => { const C = (window as any).SageCanvas; C.beginText('t-h', 'end'); C.cancelText(); });
+    expect(await textMsgs(p)).toEqual([]);
+    expect(await wordsAnimated(p)).toBe(true);
+    // cancelling after typing restores the text, and the host reloads to re-attach the words
+    await p.evaluate(() => (window as any).SageCanvas.beginText('t-h', 'all'));
+    await p.keyboard.type('x');
+    await p.evaluate(() => (window as any).SageCanvas.cancelText());
+    expect(await textMsgs(p)).toEqual([{ type: 'rebind' }]);
+    await p.close();
+  });
+
+  it('text animated only as a whole is edited without a reload', async () => {
+    const p = await open(path.join(tmp, 'build/index.html'));
+    await p.evaluate(() => (window as any).T.seek(5));
+    await p.evaluate(() => (window as any).SageCanvas.beginText('t-g', 'all'));
+    await p.keyboard.type('A new subtitle');
+    await p.evaluate(() => (window as any).SageCanvas.commitText());
+    expect(await textMsgs(p)).toEqual([{ type: 'text', id: 't-g', html: 'A new subtitle' }]);
+    await p.close();
+  });
+});
+
 describe('selection, move and resize', () => {
   it('a click selects and reports the object; a stage click no longer advances the film', async () => {
     const p = await open(path.join(tmp, 'synthetic.html'));
