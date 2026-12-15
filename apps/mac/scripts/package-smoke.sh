@@ -24,9 +24,10 @@ REPO="$(cd ../.. && pwd)"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/sage-smoke.XXXXXX")"
 WORK="$(cd "$WORK" && pwd -P)"
-# The temp copy stays on disk with the results, but must not linger in Launchpad or Spotlight.
+# The results stay on disk, but the temp app copy is deleted on exit so it never lingers in
+# Launchpad or Spotlight (each run copies the 450 MB app).
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-trap '"$LSREGISTER" -u "$WORK/SAGE Talk.app" >/dev/null 2>&1 || true' EXIT
+trap '"$LSREGISTER" -u "$WORK/SAGE Talk.app" >/dev/null 2>&1 || true; rm -rf "$WORK/SAGE Talk.app" "$WORK/reference"' EXIT
 APP="$WORK/SAGE Talk.app"
 SIDE="$APP/Contents/Resources/sidecar"
 OUT="$WORK/out"
