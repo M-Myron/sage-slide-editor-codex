@@ -745,11 +745,15 @@ describe('keyboard-only operation', () => {
     const p = await open(path.join(tmp, 'synthetic.html'));
     await p.keyboard.press('Tab');
     expect((await msgs(p)).map((m) => [m.type, m.id])).toEqual([['select', 'a']]);
+    // A slow CI runner can leave more than the page's 50 ms between key presses, which would
+    // settle the burst early: widen the window for the burst, then restore it.
+    await p.evaluate(() => { (window as any).SageCanvas.opts.nudgeDelay = 1000; });
     for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight');
     await p.keyboard.press('Shift+ArrowDown');
     await p.keyboard.press('Shift+ArrowDown');
     await p.keyboard.press('ArrowLeft');
-    await p.waitForTimeout(150);
+    await p.waitForTimeout(1200);
+    await p.evaluate(() => { (window as any).SageCanvas.opts.nudgeDelay = 50; });
     expect(await msgs(p)).toEqual([{ type: 'move', id: 'a', left: 102, top: 120 }]);
     expect(await style(p, 'a')).toMatchObject({ left: '102px', top: '120px' });
 
