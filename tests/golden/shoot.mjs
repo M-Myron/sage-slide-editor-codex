@@ -100,11 +100,25 @@ async function shootPlaywright(browser, o, frames) {
   const ctx = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: 1 });
   const queue = [...frames];
   const worker = async () => {
-    const page = await ctx.newPage();
+    let page = await ctx.newPage();
     const errors = [];
-    page.on('pageerror', (e) => errors.push(String(e)));
+    const watch = (p) => p.on('pageerror', (e) => errors.push(String(e)));
+    watch(page);
     for (let f; (f = queue.shift()); ) {
-      await page.goto(fileUrl(o.html, `t=${f.t}&capture`), { waitUntil: 'load' });
+      // A CI runner occasionally stalls one file:// load past the 30 s timeout; retry it on a
+      // fresh page (twice at most) instead of failing the whole run.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await page.goto(fileUrl(o.html, `t=${f.t}&capture`), { waitUntil: 'load' });
+          break;
+        } catch (e) {
+          if (attempt >= 3 || e?.name !== 'TimeoutError') throw e;
+          process.stdout.write(`\nretrying t=${f.t} after a load timeout\n`);
+          await page.close().catch(() => {});
+          page = await ctx.newPage();
+          watch(page);
+        }
+      }
       await settle(page);
       await page.screenshot({ path: path.join(o.out, f.file) });
       if (errors.length) { f.errors = errors.splice(0); }
