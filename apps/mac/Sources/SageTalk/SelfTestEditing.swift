@@ -183,7 +183,9 @@ extension SelfTest {
         // 6. Play hides the overlay; pausing brings it back, keeping the selection if it shows.
         if model.selection?.id != "t-au" { await press(model, "t-au") }
         _ = await waitFor(seconds: 5) { model.selection?.id == "t-au" }
-        model.next() // the transport's Play button
+        // Play through (Return) rather than to the next hold: a slow CI runner can finish a short
+        // segment before the first poll and see the overlay back already. The pause below stops it.
+        model.through()
         let hidden = await waitForAsync(seconds: 3) { await overlayState(model) == "suspended" }
         let barGone = await waitFor(seconds: 3) { model.formatBarAnchor == nil }
         check(hidden && barGone, "edit: Play hid the overlay and the format bar (overlay \(await overlayState(model)), playing \(model.playing))")
