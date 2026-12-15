@@ -105,9 +105,16 @@ enum SelfTest {
     private static func presenter(model: TalkWindowModel, out: URL) async {
         guard model.holds.count >= 4 else { return }
         let p = model.presentation
+        // Present starts from the canvas time, and select's seek is asynchronous: wait for it, then
+        // for both films to settle at hold 1, so a slow runner cannot land a late start after the
+        // seeks below.
+        let h1 = model.holds[0].at
         model.select(1)
+        _ = await waitFor(seconds: 5) { abs(model.t - h1) < 1e-6 }
         model.present(.present, offscreen: true)
-        let ready = await waitFor(seconds: 20) { p.audience?.info != nil && p.mirror?.info != nil }
+        let ready = await waitFor(seconds: 20) {
+            p.audience?.info != nil && p.mirror?.info != nil && abs(p.state.t - h1) < 1e-6 && abs((p.mirror?.t ?? -1) - h1) < 1e-6
+        }
         check(ready && p.isPresenting, "present: audience and presenter films booted")
         guard ready, let audience = p.audience, let mirror = p.mirror, let pw = p.presenterWindow else { p.end(); return }
 
