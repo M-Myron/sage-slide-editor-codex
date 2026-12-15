@@ -18,7 +18,7 @@
 # Exits 1 on any failure. Results in <tmp>/out (kept; the path is printed).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SRC_APP="$(cd "$(dirname "${1:-build/SAGE Talk.app}")" && pwd)/$(basename "${1:-build/SAGE Talk.app}")"
+SRC_APP="$(cd "$(dirname "${1:-build/apps.noindex/SAGE Talk.app}")" && pwd)/$(basename "${1:-build/apps.noindex/SAGE Talk.app}")"
 REPO="$(cd ../.. && pwd)"
 [ -x "$SRC_APP/Contents/MacOS/SageTalk" ] || { echo "no app at $SRC_APP; run scripts/package.sh first" >&2; exit 1; }
 

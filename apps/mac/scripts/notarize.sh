@@ -1,6 +1,6 @@
 #!/bin/bash
 # UNTESTED: written without a Developer ID certificate or notary credentials, and never run.
-# Re-signs build/SAGE Talk.app (from scripts/package.sh) with a Developer ID Application
+# Re-signs build/apps.noindex/SAGE Talk.app (from scripts/package.sh) with a Developer ID Application
 # identity, submits it to Apple's notary service, staples the ticket, and makes a zip for
 # distribution. See docs/packaging.md, "Developer ID and notarization".
 #
@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${SAGE_SIGN_IDENTITY:?set SAGE_SIGN_IDENTITY to a Developer ID Application identity}"
 : "${SAGE_NOTARY_PROFILE:?set SAGE_NOTARY_PROFILE to a notarytool keychain profile}"
-APP="build/SAGE Talk.app"
+APP="build/apps.noindex/SAGE Talk.app"
 RES="$APP/Contents/Resources"
 ZIP="build/SAGE-Talk.zip"
 [ -d "$APP" ] || { echo "run scripts/package.sh first" >&2; exit 1; }

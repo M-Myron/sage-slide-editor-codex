@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the release app, self-contained: build/SAGE Talk.app runs without this repository
+# Build the release app, self-contained: build/apps.noindex/SAGE Talk.app runs without this repository
 # (docs/packaging.md). Ad-hoc signed with the hardened runtime; scripts/notarize.sh describes
 # the Developer ID + notarization steps.
 #
@@ -18,7 +18,8 @@ NODE_SHA256=aa9549349e47dffaa42dcf95d6e06ade8c4bdafc980979883b88767670df385a   #
 NODE_DIST="node-v${NODE_VERSION}-darwin-arm64"
 BUNDLE_ID=io.sagelab.talk
 CACHE="$MAC/build/cache"
-APP="$MAC/build/SAGE Talk.app"
+# Spotlight skips folders ending in .noindex, so build copies never show up beside the installed app.
+APP="$MAC/build/apps.noindex/SAGE Talk.app"
 RES="$APP/Contents/Resources"
 SIDE="$RES/sidecar"
 

@@ -163,8 +163,8 @@ pnpm --filter @sage/render exec playwright install chromium webkit
 ### Run the app from source
 
 ```sh
-bash apps/mac/scripts/bundle.sh            # builds apps/mac/build/SageTalk.app (debug)
-open apps/mac/build/SageTalk.app
+bash apps/mac/scripts/bundle.sh            # builds apps/mac/build/apps.noindex/SageTalk.app (debug)
+open apps/mac/build/apps.noindex/SageTalk.app
 ```
 
 The development app runs the sidecar straight from this checkout
@@ -199,7 +199,7 @@ Tests never call Claude live; the bridge is tested by replaying recorded session
 
 ### Packaging
 
-`apps/mac/scripts/package.sh` builds `apps/mac/build/SAGE Talk.app`: a release build with a
+`apps/mac/scripts/package.sh` builds `apps/mac/build/apps.noindex/SAGE Talk.app`: a release build with a
 pinned, checksum-verified Node.js runtime, the bundled sidecar (esbuild), the skill, Playwright
 and the icons, ad-hoc signed with the hardened runtime. See [docs/packaging.md](docs/packaging.md).
 Developer ID signing and notarization (`notarize.sh`) need an Apple Developer account.

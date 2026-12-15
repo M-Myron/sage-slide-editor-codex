@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 CONF="${1:-debug}"
 swift build -c "$CONF"
 BIN="$(swift build -c "$CONF" --show-bin-path)/SageTalk"
-APP="build/SageTalk.app"
+APP="build/apps.noindex/SageTalk.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/SageTalk"
 # Icons and document types as in the release app (.talk / .talktheme packages), cached in build/cache.

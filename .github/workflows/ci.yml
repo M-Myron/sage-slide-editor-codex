@@ -122,7 +122,7 @@ jobs:
       - run: bash apps/mac/scripts/package.sh
       - run: bash apps/mac/scripts/package-smoke.sh
       - name: Zip the app
-        run: ditto -c -k --sequesterRsrc --keepParent "apps/mac/build/SAGE Talk.app" "$RUNNER_TEMP/SAGE-Talk.zip"
+        run: ditto -c -k --sequesterRsrc --keepParent "apps/mac/build/apps.noindex/SAGE Talk.app" "$RUNNER_TEMP/SAGE-Talk.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: SAGE-Talk-${{ github.sha }}

@@ -1,6 +1,6 @@
 # Packaging (Phase 6)
 
-`apps/mac/scripts/package.sh` builds `apps/mac/build/SAGE Talk.app`: a self-contained,
+`apps/mac/scripts/package.sh` builds `apps/mac/build/apps.noindex/SAGE Talk.app`: a self-contained,
 ad-hoc-signed, hardened-runtime app that runs without this repository, without Node on the
 Mac, and without `pnpm install`. `apps/mac/scripts/package-smoke.sh` proves that.
 `apps/mac/scripts/notarize.sh` holds the Developer ID and notarization steps (untested: no
@@ -8,7 +8,7 @@ certificate or notary credentials exist here).
 
 ```sh
 corepack pnpm install
-bash apps/mac/scripts/package.sh          # -> apps/mac/build/SAGE Talk.app (+ build/package-size.txt)
+bash apps/mac/scripts/package.sh          # -> apps/mac/build/apps.noindex/SAGE Talk.app (+ build/package-size.txt)
 bash apps/mac/scripts/package-smoke.sh    # copies it to a temp dir and runs it there
 ```
 
