@@ -590,19 +590,11 @@ export interface ClaudeSendParams {
   text: string;
   /** Absolute or talk-relative paths the user attached (from the Materials sidebar). */
   attachments?: string[];
-  /**
-   * Reasoning effort for this and later requests (the pane's footer control). The Agent SDK's
-   * `effort` option; a running conversation switches with Query.applyFlagSettings. Absent: unchanged.
-   */
+  /** Reasoning effort for this turn. Legacy max maps to xhigh. */
   effort?: ClaudeEffort;
-  /**
-   * Model for this and later requests (the pane's model menu): a Claude model id such as
-   * `claude-fable-5-1`. A running conversation switches with Query.setModel. Absent: unchanged.
-   */
+  /** Codex CLI default or a model ID from the configured provider. */
   model?: string;
 }
-/** The models the pane offers, most capable first (any `claude-` id is accepted). */
-export const CLAUDE_MODELS = ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
 export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
 export interface ClaudeSendResult {
@@ -618,7 +610,7 @@ export interface ClaudeMethods {
   /** Queues a user message; replies at once. Output arrives as claude.* notifications. */
   'claude.send': { params: ClaudeSendParams; result: ClaudeSendResult };
   'claude.interrupt': { params: Empty | undefined; result: ClaudeInterruptResult };
-  /** Ends the conversation and forgets .sage/session.json; the next send starts fresh. */
+  /** Ends the conversation and forgets the local Codex thread association; the next send starts fresh. */
   'claude.reset': { params: Empty | undefined; result: Empty };
 }
 export type ClaudeMethodName = keyof ClaudeMethods;
@@ -745,7 +737,7 @@ function shape(v: unknown, at: string, required: string[], optional: string[], b
 export const claudeParamCheckers: { [M in ClaudeMethodName]: (p: unknown) => Problems } = {
   'claude.send': (p) => shape(p, 'params', ['text'], ['attachments', 'effort', 'model'], (v) => [
     ...want(typeof v.text === 'string' && v.text.trim().length > 0, 'params.text: expected a non-empty string'),
-    ...(v.model === undefined ? [] : want(typeof v.model === 'string' && /^claude-[a-z0-9.-]+(\[1m\])?$/.test(v.model), 'params.model: expected a Claude model id (claude-...)')),
+    ...(v.model === undefined ? [] : want(typeof v.model === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}$/.test(v.model), 'params.model: invalid model id')),
     ...(v.effort === undefined ? [] : oneOf(v.effort, CLAUDE_EFFORTS, 'params.effort')),
     ...(v.attachments === undefined ? [] : checkList(v.attachments, 'params.attachments', (x, at) => want(typeof x === 'string' && x.length > 0, `${at}: expected a path`))),
   ]),
@@ -1043,7 +1035,7 @@ export interface BrowserStatus {
 }
 
 export interface SetupCheckParams {
-  /** Also ask the Claude CLI for the account (a few seconds; never a model call). */
+  /** Also ask the Codex CLI for the account (a few seconds; never a model call). */
   auth?: boolean;
 }
 
@@ -1056,7 +1048,7 @@ export interface SetupCheckResult {
   nodePath: string;
   /** Missing engine, plugin or talkc files, as sentences. Empty when complete. */
   problems: string[];
-  /** The Agent SDK's native claude binary; absent when not installed. */
+  /** The local Codex CLI executable; absent when not installed. */
   claudeBinary?: string;
   /** The talkc Claude runs (bin/talkc in the app; core's cli.ts in development). */
   talkc: string;

@@ -15,10 +15,10 @@
   "devDependencies": {
     "@types/qrcode": "1.5.5",
     "esbuild": "0.28.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "@anthropic-ai/claude-agent-sdk": "0.3.316"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.316",
     "@sage/core": "workspace:*",
     "@sage/render": "workspace:*",
     "pdf-lib": "1.17.1",

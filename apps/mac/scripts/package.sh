@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the release app, self-contained: build/apps.noindex/SAGE Talk.app runs without this repository
+# Build the release app, self-contained: build/apps.noindex/SAGE Talk Codex.app runs without this repository
 # (docs/packaging.md). Ad-hoc signed with the hardened runtime; scripts/notarize.sh describes
 # the Developer ID + notarization steps.
 #
@@ -16,10 +16,10 @@ REPO="$(cd ../.. && pwd)"
 NODE_VERSION=24.22.2
 NODE_SHA256=aa9549349e47dffaa42dcf95d6e06ade8c4bdafc980979883b88767670df385a   # node-v24.22.2-darwin-arm64.tar.gz
 NODE_DIST="node-v${NODE_VERSION}-darwin-arm64"
-BUNDLE_ID=io.sagelab.talk
+BUNDLE_ID=io.github.m-myron.sage-talk-codex
 CACHE="$MAC/build/cache"
 # Spotlight skips folders ending in .noindex, so build copies never show up beside the installed app.
-APP="$MAC/build/apps.noindex/SAGE Talk.app"
+APP="$MAC/build/apps.noindex/SAGE Talk Codex.app"
 RES="$APP/Contents/Resources"
 SIDE="$RES/sidecar"
 
@@ -75,15 +75,8 @@ step "Sidecar bundle (esbuild)"
 resolve() { # <from-dir> <module/path>  -> absolute file
   (cd "$1" && "$NODE_X/bin/node" -e 'console.log(require.resolve(process.argv[1]))' "$2")
 }
-SDK_DIR="$(dirname "$(resolve "$REPO/packages/sidecar" @anthropic-ai/claude-agent-sdk)")"
-SDK_BIN_DIR="$(dirname "$(resolve "$SDK_DIR" @anthropic-ai/claude-agent-sdk-darwin-arm64/package.json)")"
 PW_DIR="$(dirname "$(resolve "$REPO/packages/render" playwright/package.json)")"
 PWC_DIR="$(dirname "$(resolve "$PW_DIR" playwright-core/package.json)")"
-mkdir -p "$SIDE/node_modules/@anthropic-ai/claude-agent-sdk" "$SIDE/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64"
-# sdk.mjs is self-contained (it imports only Node built-ins); the rest of the package is
-# types, a browser build and a bridge the sidecar does not use.
-for f in sdk.mjs package.json LICENSE.md README.md; do cp "$SDK_DIR/$f" "$SIDE/node_modules/@anthropic-ai/claude-agent-sdk/"; done
-cp -R "$SDK_BIN_DIR/." "$SIDE/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/"
 cp -R "$PWC_DIR" "$SIDE/node_modules/playwright-core"
 rm -rf "$SIDE/node_modules/playwright-core/types"
 
@@ -97,14 +90,14 @@ find "$SIDE/plugin" -type l | grep -q . && die "symlinks left in the plugin"
 
 cat > "$SIDE/bin/talkc" <<'SH'
 #!/bin/sh
-# talkc from SAGE Talk.app: the app's own Node running the bundled @sage/core CLI. The sidecar
-# puts this folder first on Claude's PATH.
+# talkc from SAGE Talk Codex.app: the app's own Node running the bundled @sage/core CLI. The sidecar
+# puts this folder first on Codex's PATH.
 here="$(cd "$(dirname "$0")/.." && pwd -P)"
 exec "$here/../node/bin/node" "$here/dist/talkc.mjs" "$@"
 SH
 chmod +x "$SIDE/bin/talkc"
 
-SDK_VERSION="$("$NODE_X/bin/node" -p 'require(process.argv[1]).version' "$SDK_DIR/package.json")"
+SDK_VERSION=codex-app-server
 PW_VERSION="$("$NODE_X/bin/node" -p 'require(process.argv[1]).version' "$PWC_DIR/package.json")"
 CHROMIUM_REV="$("$NODE_X/bin/node" -p 'require(process.argv[1]).browsers.find((b) => b.name === "chromium-headless-shell").revision' "$PWC_DIR/browsers.json")"
 "$NODE_X/bin/node" -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({
@@ -125,8 +118,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleName</key><string>SAGE Talk</string>
-  <key>CFBundleDisplayName</key><string>SAGE Talk</string>
+  <key>CFBundleName</key><string>SAGE Talk Codex</string>
+  <key>CFBundleDisplayName</key><string>SAGE Talk Codex</string>
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleExecutable</key><string>SageTalk</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -150,10 +143,6 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # ---- signing (ad hoc, hardened runtime) ---------------------------------------------------
 step "Ad-hoc signing"
-CLAUDE_BIN="$SIDE/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude"
-# The claude binary keeps Anthropic's Developer ID signature (hardened runtime, timestamped):
-# re-signing it would drop that. Check it is intact.
-codesign --verify --strict "$CLAUDE_BIN" || die "the claude binary's signature does not verify"
 codesign --force --sign - --options runtime --entitlements packaging/node.entitlements "$RES/node/bin/node"
 # JIT probe: V8 must be able to compile under the hardened runtime with these entitlements.
 "$RES/node/bin/node" -e 'let s = 0; for (let i = 0; i < 2e7; i++) s += i % 7; if (s !== 59999997) process.exit(1)' \
@@ -167,11 +156,9 @@ step "Size"
 kb() { du -sk "$1" | cut -f1; }
 row() { printf '%9.1f MB  %s\n' "$(echo "$(kb "$1") / 1024" | bc -l)" "$2"; }
 {
-  row "$APP" "SAGE Talk.app (total)"
-  row "$CLAUDE_BIN" "  claude (Agent SDK native CLI, Anthropic-signed)"
+  row "$APP" "SAGE Talk Codex.app (total)"
   row "$RES/node" "  node $NODE_VERSION runtime"
   row "$SIDE/node_modules/playwright-core" "  playwright-core"
-  row "$SIDE/node_modules/@anthropic-ai/claude-agent-sdk" "  Agent SDK (sdk.mjs)"
   row "$SIDE/dist" "  sidecar bundle (main.mjs + talkc.mjs)"
   row "$SIDE/plugin" "  plugin (academic-talk-film skill)"
   row "$SIDE/engine" "  engine"

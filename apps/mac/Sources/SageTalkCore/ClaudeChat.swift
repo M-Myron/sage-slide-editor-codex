@@ -74,7 +74,13 @@ public final class ClaudeChat {
     public var chosenModel: ClaudeProtocol.Model = .standard {
         didSet { defaults?.set(chosenModel.rawValue, forKey: Self.modelKey) }
     }
-    public static let modelKey = "claude.model"
+    public static let modelKey = "codex.model"
+    public var customModel = "" {
+        didSet { defaults?.set(customModel, forKey: "codex.customModel") }
+    }
+    public var selectedModel: String {
+        chosenModel == .standard ? "default" : customModel.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     /// Files attached to the next message (paths as the prompt will name them).
     public private(set) var attachments: [String] = []
     /// The talk folder: attachments inside it or next to it are named relative to it.
@@ -94,12 +100,13 @@ public final class ClaudeChat {
     /// `defaults` remembers the chosen model (the app passes .standard; tests pass none or their own).
     public init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
+        customModel = defaults?.string(forKey: "codex.customModel") ?? ""
         if let raw = defaults?.string(forKey: Self.modelKey), let m = ClaudeProtocol.Model(rawValue: raw) { chosenModel = m }
     }
 
     public var isBusy: Bool { state == .running || state == .starting }
     public var pendingPermission: PermissionRequest? { permissions.first }
-    public var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && commands != nil }
+    public var canSend: Bool { !isBusy && !selectedModel.isEmpty && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && commands != nil }
 
     // MARK: Notifications
 
@@ -193,13 +200,13 @@ public final class ClaudeChat {
     /// Sends the draft with the attached files. The user's message goes into the transcript at once.
     public func send() async {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let commands else { return }
+        guard canSend, let commands else { return }
         let files = attachments
         draft = ""
         attachments = []
         entries.append(.user(id: take(), text: files.isEmpty ? text : text + "\n\nAttached: " + files.joined(separator: ", ")))
         state = .running
-        do { try await commands.send(ClaudeProtocol.SendParams(text: text, attachments: files.isEmpty ? nil : files, effort: effort, model: chosenModel.rawValue)) } catch {
+        do { try await commands.send(ClaudeProtocol.SendParams(text: text, attachments: files.isEmpty ? nil : files, effort: effort, model: selectedModel)) } catch {
             state = .error
             notice("Could not send: \(error.localizedDescription)", isError: true)
         }
@@ -214,6 +221,11 @@ public final class ClaudeChat {
         guard let commands else { return }
         for id in permissions.map(\.id) { answer(id, .deny) }
         try? await commands.reset()
+        state = .idle
+        sessionId = nil
+        statusMessage = nil
+        model = nil
+        sessionCost = 0
         entries = []
         lastCost = nil
         contextTokens = nil

@@ -1,14 +1,12 @@
 // setup.ts — the first-run checks behind the onboarding sheet (setup.check) and the render
 // browser download (setup.installBrowser). docs/rpc.md "Setup", docs/packaging.md.
 //
-// The Claude auth check never sends a prompt: it starts the Agent SDK in streaming-input mode
-// with an input stream that yields nothing, asks the CLI for `accountInfo()` (answered from the
-// local initialize handshake), and closes it. No model call, so no cost.
+import { CodexClient, codexBinary } from './codex/client.ts';
 import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
+
 import os from 'node:os';
 import path from 'node:path';
-import { query, type AccountInfo, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+interface AccountInfo { email?: string; organization?: string; subscriptionType?: string; apiProvider?: string; apiKeySource?: string; tokenSource?: string }
 import type { AuthStatus, BrowserStatus, SetupCheckResult, SetupInstallResult, SetupProgressParams } from './protocol.ts';
 import { applyBrowser, runtimeProblems, type Runtime } from './runtime.ts';
 
@@ -20,35 +18,30 @@ export function classifyAuth(info: AccountInfo, env: NodeJS.ProcessEnv = {}): Au
   if (info.subscriptionType) base.plan = info.subscriptionType;
   if (info.apiProvider) base.provider = info.apiProvider;
   if (info.apiProvider && info.apiProvider !== 'firstParty') {
-    return { ...base, state: 'external', message: `Claude is reached through ${info.apiProvider}; its credentials come from that provider.` };
+    return { ...base, state: 'external', message: `Codex is reached through ${info.apiProvider}; its credentials come from that provider.` };
   }
   const keySource = info.apiKeySource && info.apiKeySource !== 'none' ? info.apiKeySource : undefined;
   if (keySource) return { ...base, state: 'apiKey', source: keySource };
   const token = info.tokenSource && info.tokenSource !== 'none' ? info.tokenSource : undefined;
   if (info.email || info.subscriptionType || token) return { ...base, state: 'login', ...(token ? { source: token } : {}) };
-  if (env.ANTHROPIC_API_KEY) return { ...base, state: 'apiKey', source: 'ANTHROPIC_API_KEY' };
-  return { ...base, state: 'none', message: 'No Claude login or API key was found.' };
+  if (env.CODEX_API_KEY) return { ...base, state: 'apiKey', source: 'CODEX_API_KEY' };
+  return { ...base, state: 'none', message: 'No Codex login or API key was found.' };
 }
 
 export type AccountInfoFn = (env: NodeJS.ProcessEnv, cwd: string) => Promise<AccountInfo>;
 
-/** accountInfo() from a CLI that is never sent a message. */
+/** Read login state over stdio. This does not send a model request. */
 export const sdkAccountInfo: AccountInfoFn = async (env, cwd) => {
-  let release: ((r: IteratorResult<SDKUserMessage>) => void) | null = null;
-  const prompt: AsyncIterable<SDKUserMessage> = {
-    [Symbol.asyncIterator]: () => ({
-      next: () => new Promise<IteratorResult<SDKUserMessage>>((r) => { release = r; }),
-      return: async () => ({ value: undefined, done: true }),
-    }),
-  };
-  const options: Options = { env: { ...env }, cwd, settingSources: [], strictMcpConfig: true, persistSession: false };
-  const q = query({ prompt, options });
+  const client = new CodexClient(env, cwd);
   try {
-    return await q.accountInfo();
-  } finally {
-    q.close();
-    (release as ((r: IteratorResult<SDKUserMessage>) => void) | null)?.({ value: undefined, done: true });
-  }
+    await client.initialize();
+    const { config } = await client.call('config/read', { includeLayers: false }, 4000);
+    if (config?.model_provider && config.model_provider !== 'openai') return { apiProvider: config.model_provider };
+    const { account } = await client.call('account/read', { refreshToken: false }, 8000);
+    if (account?.type === 'apiKey') return { apiKeySource: 'Codex CLI' };
+    if (account?.type === 'chatgpt') return { email: account.email, subscriptionType: account.planType, tokenSource: 'ChatGPT' };
+    return account?.type ? { apiProvider: account.type } : {};
+  } finally { client.close(); }
 };
 
 export async function checkAuth(env: NodeJS.ProcessEnv, cwd: string, fn: AccountInfoFn = sdkAccountInfo, timeoutMs = 30_000): Promise<AuthStatus> {
@@ -60,18 +53,10 @@ export async function checkAuth(env: NodeJS.ProcessEnv, cwd: string, fn: Account
     ]);
     return classifyAuth(info, env);
   } catch (e) {
-    return { state: 'unknown', message: `The Claude CLI could not be asked: ${(e as Error).message.split('\n')[0]}` };
+    return { state: 'unknown', message: `The Codex CLI could not be asked: ${(e as Error).message.split('\n')[0]}` };
   } finally {
     clearTimeout(timer);
   }
-}
-
-/** The SDK's native claude binary for this platform, when installed. */
-export function claudeBinary(from: string = import.meta.url): string | null {
-  try {
-    const sdk = createRequire(from).resolve('@anthropic-ai/claude-agent-sdk');
-    return createRequire(sdk).resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude`);
-  } catch { return null; }
 }
 
 export interface CheckOptions {
@@ -100,7 +85,7 @@ export async function checkSetup(rt: Runtime, opts: CheckOptions): Promise<Setup
     talkc: rt.binDir ? path.join(rt.binDir, 'talkc') : path.join(path.dirname(rt.root), 'core', 'src', 'cli.ts'),
     browser: browserStatus(rt, env),
   };
-  const bin = claudeBinary();
+  const bin = codexBinary(env);
   if (bin) out.claudeBinary = bin;
   if (opts.auth) out.auth = await checkAuth(env, opts.cwd ?? os.tmpdir(), opts.accountInfo);
   return out;

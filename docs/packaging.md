@@ -1,3 +1,5 @@
+> **Codex fork**. Use the [current build instructions](../README.md). This upstream document describes the original package. The fork bundles Node, Playwright and the authoring guide, and runs an independently installed Codex CLI. The app is named SAGE Talk Codex.app.
+
 # Packaging (Phase 6)
 
 `apps/mac/scripts/package.sh` builds `apps/mac/build/apps.noindex/SAGE Talk.app`: a self-contained,

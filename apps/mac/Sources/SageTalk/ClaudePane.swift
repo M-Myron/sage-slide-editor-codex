@@ -1,8 +1,8 @@
 import SageTalkCore
 import SwiftUI
 
-/// The Claude tab of the right-hand column (PLAN 6.3): the streamed transcript with compact
-/// tool rows, an inline permission card, a cost and context footer, and the prompt field.
+/// The Codex tab of the right-hand column (PLAN 6.3): the streamed transcript with compact
+/// tool rows, an inline permission card, a model and context footer, and the prompt field.
 struct ClaudePane: View {
     @Bindable var chat: ClaudeChat
 
@@ -81,8 +81,8 @@ struct ClaudePane: View {
                 Label("Follow", systemImage: chat.followsClaude ? "scope" : "pin.fill")
             }
             .toggleStyle(.button).controlSize(.small)
-            .help(chat.followsClaude ? "The canvas follows the beat Claude edits. Click to pin it where you are."
-                                     : "The canvas is pinned. Click to follow Claude's edits again.")
+            .help(chat.followsClaude ? "The canvas follows the beat Codex edits. Click to pin it where you are."
+                                     : "The canvas is pinned. Click to follow Codex's edits again.")
             .accessibilityIdentifier("claude.follow")
             Menu {
                 Button("New Conversation") { Task { await chat.newConversation() } }
@@ -94,7 +94,7 @@ struct ClaudePane: View {
 
     private var stateText: String {
         switch chat.state {
-        case .idle: chat.statusMessage ?? (chat.sessionId == nil ? "Claude" : "Ready")
+        case .idle: chat.statusMessage ?? (chat.sessionId == nil ? "Codex" : "Ready")
         case .starting: chat.statusMessage ?? "Starting…"
         case .running: "Working…"
         case .error: chat.statusMessage ?? "Error"
@@ -111,7 +111,7 @@ struct ClaudePane: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Ask Claude to build or revise the talk.").font(.callout)
+            Text("Ask Codex to build or revise the talk.").font(.callout)
             Text("It edits the talk files, the canvas follows its changes, and it checks frames with the app.")
                 .font(.caption).foregroundStyle(.secondary)
         }
@@ -121,11 +121,14 @@ struct ClaudePane: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 10) {
-                if let c = chat.lastCost { Text("Last \(ClaudeFormat.usd(c))") }
-                Text("Session \(ClaudeFormat.usd(chat.sessionCost))")
+                Text(chat.model ?? "Codex").truncationMode(.middle)
                 if let n = chat.contextTokens { Text("Context \(ClaudeFormat.tokens(n))") }
             }
             .lineLimit(1).minimumScaleFactor(0.8)
+            if chat.chosenModel == .custom {
+                TextField("Codex model ID", text: $chat.customModel)
+                    .textFieldStyle(.roundedBorder).controlSize(.small)
+            }
             HStack(spacing: 12) {
                 modelControl
                 effortControl
@@ -137,8 +140,7 @@ struct ClaudePane: View {
         .accessibilityIdentifier("claude.footer")
     }
 
-    /// The model the next message runs on (claude.send `model`; a running conversation switches
-    /// with setModel, so the context is kept). Remembered across launches.
+    /// Select the CLI default or enter a model ID for the next turn.
     private var modelControl: some View {
         HStack(spacing: 4) {
             Image(systemName: "cpu")
@@ -155,20 +157,19 @@ struct ClaudePane: View {
 
     private var modelHelp: String {
         var lines = ClaudeProtocol.Model.allCases.map { "\($0.label): \($0.detail)" }
-        if let running = chat.model, running != chat.chosenModel.rawValue {
+        if let running = chat.model, chat.chosenModel == .custom, running != chat.selectedModel {
             lines.append("The conversation is on \(running); the next message switches it.")
         }
-        return "Claude model for the next message.\n" + lines.joined(separator: "\n")
+        return "Codex model for the next message.\n" + lines.joined(separator: "\n")
     }
 
-    /// The reasoning effort sent with the next message (the Agent SDK's `effort` option; a running
-    /// conversation switches with applyFlagSettings, so changing it does not lose the context).
+    /// Reasoning effort for the next Codex turn.
     private var effortControl: some View {
         HStack(spacing: 4) {
             Image(systemName: "gauge.with.dots.needle.33percent")
             Text("Effort")
             Picker("Effort", selection: $chat.effort) {
-                ForEach(ClaudeProtocol.Effort.allCases, id: \.self) { Text($0.label).tag($0) }
+                ForEach(ClaudeProtocol.Effort.allCases.filter { $0 != .max }, id: \.self) { Text($0.label).tag($0) }
             }
             .pickerStyle(.menu).labelsHidden().controlSize(.mini).fixedSize()
             .accessibilityIdentifier("claude.effort")
@@ -178,7 +179,7 @@ struct ClaudePane: View {
 
     private var prompt: some View {
         HStack(alignment: .bottom, spacing: 6) {
-            TextField("Message Claude", text: $chat.draft, axis: .vertical)
+            TextField("Message Codex", text: $chat.draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...6)
                 .onSubmit { Task { await chat.send() } }
@@ -354,7 +355,7 @@ private struct ToolRowView: View {
     }
 }
 
-/// The approval card behind app.ask: Allow once, Allow for this talk, Deny.
+/// The approval card behind app.ask: Allow once or Deny.
 struct PermissionCard: View {
     let request: ClaudeChat.PermissionRequest
     let chat: ClaudeChat
@@ -372,12 +373,9 @@ struct PermissionCard: View {
             HStack {
                 Button("Deny") { chat.answer(request.id, .deny) }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("Allow for this talk") { chat.answer(request.id, .allowTalk) }
-                    .help("Saves: \(request.ask.scope)")
                 Button("Allow once") { chat.answer(request.id, .allow) }.buttonStyle(.borderedProminent)
             }
             .controlSize(.small)
-            Text("“Allow for this talk” saves: \(request.ask.scope)").font(.caption2).foregroundStyle(.tertiary)
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 9).fill(Color.orange.opacity(0.08)))

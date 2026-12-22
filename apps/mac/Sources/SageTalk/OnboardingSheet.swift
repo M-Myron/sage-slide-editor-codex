@@ -1,7 +1,7 @@
 import SageTalkCore
 import SwiftUI
 
-/// The first-run sheet (Phase 6): runtime, sidecar, Claude sign-in and render browser checks,
+/// The first-run sheet (Phase 6): runtime, sidecar, Codex sign-in and render browser checks,
 /// the browser download with progress, and the third-party login caveat (PLAN 6.4). Shown once
 /// per Mac, and again from SAGE Talk ▸ Setup Assistant…
 struct OnboardingSheet: View {
@@ -14,7 +14,7 @@ struct OnboardingSheet: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Welcome to SAGE Talk").font(.title2.bold())
-                    Text("Checking what the editor and the Claude pane need on this Mac.")
+                    Text("Checking what the editor and the Codex pane need on this Mac.")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -28,7 +28,7 @@ struct OnboardingSheet: View {
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 6) {
-                Label("About signing in to Claude", systemImage: "info.circle").font(.headline)
+                Label("About signing in to Codex", systemImage: "info.circle").font(.headline)
                 Text(OnboardingModel.loginCaveat)
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -25,19 +25,17 @@ beforeAll(async () => {
   fs.cpSync(path.join(PKG, 'plugin'), path.join(side, 'plugin'), { recursive: true, dereference: true });
   // The externals, from this checkout's pnpm store (package.sh copies them the same way).
   const nm = path.join(side, 'node_modules');
-  fs.mkdirSync(path.join(nm, '@anthropic-ai'), { recursive: true });
-  const sdk = fs.realpathSync(path.join(PKG, 'node_modules/@anthropic-ai/claude-agent-sdk'));
-  fs.symlinkSync(sdk, path.join(nm, '@anthropic-ai/claude-agent-sdk'));
+  fs.mkdirSync(nm, { recursive: true });
   const pw = fs.realpathSync(path.join(REPO_ROOT, 'packages/render/node_modules/playwright'));
   fs.symlinkSync(path.join(path.dirname(pw), 'playwright-core'), path.join(nm, 'playwright-core'));
 }, 60_000);
 afterAll(() => { if (base) fs.rmSync(base, { recursive: true, force: true }); });
 
 describe('the bundle', () => {
-  it('has only the Agent SDK and playwright-core as external packages', () => {
+  it('has only playwright-core as external packages', () => {
     const main = fs.readFileSync(path.join(side, 'dist/main.mjs'), 'utf8');
     const pkgs = new Set([...main.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]!).filter((s) => !s.startsWith('node:') && !/^[a-z_]+$/.test(s)));
-    expect([...pkgs].sort()).toEqual(['@anthropic-ai/claude-agent-sdk', 'playwright-core']);
+    expect([...pkgs].sort()).toEqual(['playwright-core']);
   });
 
   it('talkc.mjs builds and publishes a talk with the engine next to it, from another cwd, once', async () => {

@@ -57,7 +57,7 @@ import Testing
         await m.run()
         #expect(m.steps.map(\.status) == [.ok, .warning, .warning, .ok])
         #expect(m.steps[1].detail == "Started, but: talkc is missing from /x/bin")
-        #expect(m.steps[2].detail.contains("/login"))
+        #expect(m.steps[2].detail.contains("codex login"))
         #expect(!m.allGood)
     }
 
@@ -65,7 +65,7 @@ import Testing
         let svc = FakeService(Self.result(auth: S.AuthStatus(state: .apiKey, source: "ANTHROPIC_API_KEY"), browser: Self.shell))
         let m = model(svc)
         await m.run()
-        #expect(m.steps[2] == OnboardingStep(kind: .claude, status: .ok, title: "Claude", detail: "Using an API key from ANTHROPIC_API_KEY."))
+        #expect(m.steps[2] == OnboardingStep(kind: .claude, status: .ok, title: "Codex", detail: "Using an API key from ANTHROPIC_API_KEY."))
         #expect(m.steps[3].status == .warning && m.canInstallBrowser)
         svc.install = S.InstallResult(ok: true, browser: S.BrowserStatus(state: .installed, path: Self.shell.path, canInstall: false))
         await m.installBrowser()
@@ -104,6 +104,6 @@ import Testing
         #expect(OnboardingModel.authStep(S.AuthStatus(state: .external, provider: "bedrock")) == (.ok, "Using bedrock."))
         #expect(OnboardingModel.authStep(S.AuthStatus(state: .unknown, message: "x")) == (.warning, "x"))
         #expect(OnboardingModel.browserStep(S.BrowserStatus(state: .missing, canInstall: false)).0 == .warning)
-        #expect(OnboardingModel.loginCaveat.contains("ask Anthropic"))
+        #expect(OnboardingModel.loginCaveat.contains("codex login"))
     }
 }

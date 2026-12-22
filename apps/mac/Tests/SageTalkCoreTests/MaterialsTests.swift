@@ -79,11 +79,12 @@ import Testing
         chat.detach("../paper/main.pdf")
         chat.draft = "Use the numbers in this table."
         await chat.send()
+        chat.apply(method: ClaudeProtocol.Notification.status, params: .object(["state": .string("idle")]))
         chat.draft = "And now?"
         await chat.send()
         let sent = await box.params
         // The first message is the fixture tests/rpc/claude/claude.send.request.attachments.json.
-        #expect(sent.first == ClaudeProtocol.SendParams(text: "Use the numbers in this table.", attachments: ["../paper/tables/results.tex"], effort: .high, model: "claude-opus-5-5"))
+        #expect(sent.first == ClaudeProtocol.SendParams(text: "Use the numbers in this table.", attachments: ["../paper/tables/results.tex"], effort: .high, model: "default"))
         #expect(sent.last?.attachments == nil)
         #expect(chat.attachments.isEmpty)
         if case .user(_, let t) = chat.entries.first { #expect(t == "Use the numbers in this table.\n\nAttached: ../paper/tables/results.tex") }

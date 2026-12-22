@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 // The first-run onboarding sheet's model (Phase 6, docs/packaging.md): is the Node runtime
-// there, does the sidecar start, is Claude signed in (asked without a model call), is there a
+// there, does the sidecar start, is Codex signed in (asked without a model call), is there a
 // render browser (offer the download). AppKit-free so the step logic is unit-tested; the sheet
 // is OnboardingSheet.swift in the app.
 
@@ -92,14 +92,14 @@ public final class OnboardingModel {
     public static let pendingSteps: [OnboardingStep] = [
         OnboardingStep(kind: .runtime, status: .pending, title: "Node runtime", detail: ""),
         OnboardingStep(kind: .sidecar, status: .pending, title: "Sidecar", detail: ""),
-        OnboardingStep(kind: .claude, status: .pending, title: "Claude", detail: ""),
+        OnboardingStep(kind: .claude, status: .pending, title: "Codex", detail: ""),
         OnboardingStep(kind: .browser, status: .pending, title: "Render browser", detail: ""),
     ]
 
     public var allGood: Bool { steps.allSatisfy { $0.status == .ok } }
     public var canInstallBrowser: Bool { (result?.browser.canInstall ?? false) && !installing }
 
-    /// Runs every check (the auth check takes a few seconds: it starts the Claude CLI, but sends
+    /// Runs every check (the auth check takes a few seconds: it starts the Codex CLI, but sends
     /// it no message).
     public func run() async {
         guard !checking else { return }
@@ -135,7 +135,7 @@ public final class OnboardingModel {
             let ms = (clock.now - t0).components
             startupMs = Int(ms.seconds * 1000 + ms.attoseconds / 1_000_000_000_000_000)
             apply(quick)
-            set(.claude, .running, "Asking the Claude CLI (no message is sent)…")
+            set(.claude, .running, "Asking the Codex CLI (no message is sent)…")
             let full = try await svc.check(auth: true)
             apply(full)
         } catch {
@@ -201,19 +201,19 @@ public final class OnboardingModel {
         case .external:
             return (.ok, a.message ?? "Using \(a.provider ?? "a cloud provider").")
         case .none:
-            return (.warning, "Not signed in. Run `claude` in Terminal and use /login, or set ANTHROPIC_API_KEY for the app.")
+            return (.warning, "Not signed in. Run `codex login` in Terminal.")
         case .unknown:
-            return (.warning, a.message ?? "The Claude CLI could not be asked.")
+            return (.warning, a.message ?? "The Codex CLI could not be asked.")
         }
     }
 
     public static func browserStep(_ b: SetupProtocol.BrowserStatus) -> (OnboardingStatus, String) {
         switch b.state {
-        case .chrome: return (.ok, "Google Chrome renders frames for Claude and exports.")
-        case .installed: return (.ok, "Chromium (downloaded) renders frames for Claude and exports.")
+        case .chrome: return (.ok, "Google Chrome renders frames for Codex and exports.")
+        case .installed: return (.ok, "Chromium (downloaded) renders frames for Codex and exports.")
         case .missing:
             return (.warning, b.canInstall
-                ? "Claude's frame previews and exports need a Chromium. Install Google Chrome, or download Chromium (about 100 MB) here."
+                ? "Codex's frame previews and exports need a Chromium. Install Google Chrome, or download Chromium (about 100 MB) here."
                 : "No Chromium found. In the repository run `pnpm --filter @sage/render exec playwright install chromium`.")
         }
     }
@@ -228,11 +228,7 @@ public final class OnboardingModel {
 
     /// The caveat from PLAN 6.4, shown on the sheet.
     public static let loginCaveat = """
-    SAGE Talk runs Claude through Anthropic's Agent SDK and reuses the Claude login on this Mac \
-    (the one `claude` uses), or an API key. Anthropic's terms say third-party products may not \
-    offer claude.ai login or subscription limits without approval: this is fine for your own \
-    copy on your own Mac, but ask Anthropic before giving the app to anyone else, and use an \
-    API key for shared or distributed builds.
+    SAGE Talk uses the Codex CLI on this Mac. Run codex login in Terminal to connect your account. The selected provider receives prompts and content Codex reads. Open trusted talks only. Commands run with workspace write access and may request additional permissions.
     """
 
     /// Shown once per Mac (and again from the app menu).

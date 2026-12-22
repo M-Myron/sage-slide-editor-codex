@@ -37,7 +37,7 @@ extension TalkWindowModel {
     /// The confirmation's text: what happens, and the git consequence when there is one.
     static func conversionDetails(_ folder: URL) -> String {
         let dest = TalkPackage.target(for: folder).lastPathComponent
-        var text = "The folder is renamed to “\(dest)” where it is. No file inside it changes: git, Dropbox, Claude "
+        var text = "The folder is renamed to “\(dest)” where it is. No file inside it changes: git, Dropbox, Codex "
             + "and talkc keep working with its files. Finder shows it as a single SAGE Talk document that opens "
             + "in SAGE Talk; Show Package Contents reveals the files."
         if let repo = TalkPackage.gitRepository(containing: folder) {

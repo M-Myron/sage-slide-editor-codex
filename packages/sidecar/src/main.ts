@@ -3,12 +3,12 @@
 // logs to stderr only. Exits 0 on app.shutdown or when stdin closes (the app quit or crashed).
 //
 // Phase 5: talk.publish, talk.export, site.stage and site.commit (src/publish/).
-// Phase 4: the Agent SDK bridge (src/claude/bridge.ts) answers the `claude.*` methods, reports
+// Phase 4: the Codex bridge (src/codex/bridge.ts) answers the `claude.*` methods, reports
 // `claude.*` notifications, and asks the app through `app.ask|state|goto` requests.
 // First: exports a bundled runtime (engine, plugin, talkc, browser) into the environment that
-// Claude and talkc inherit, before any other module runs (src/runtime.ts).
+// Codex and talkc inherit, before any other module runs (src/runtime.ts).
 import { runtime } from './runtime-env.ts';
-import { ClaudeBridge } from './claude/bridge.ts';
+import { CodexBridge } from './codex/bridge.ts';
 import {
   PROTOCOL_VERSION, RpcError, ErrorCode, paramCheckers, claudeParamCheckers, setupParamCheckers,
   type ClaudeMethodName, type ClaudeSendParams, type SetupMethodName, type SetupCheckParams, type MethodName, type OpenParams, type WatchParams, type EditParams, type Inverse,
@@ -20,7 +20,7 @@ import { Session } from './session.ts';
 import { checkSetup, installBrowser } from './setup.ts';
 import { THEME_CONCURRENT, themeParamCheckers, type ThemeMethodName } from './protocol.ts';
 import { FontCatalog, Themer, builtinThemesDir } from './themes/index.ts';
-import { DEFAULT_PLUGIN_DIR } from './claude/bridge.ts';
+
 
 const VERSION = '0.0.0';
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 } as const;
@@ -90,7 +90,7 @@ const themer = new Themer({
   get kind() { return session.kind; },
   spine: () => session.spine(),
   computedEdit: (method, files, make, binaries, author) => session.computedEdit(method, files, make, binaries, author),
-}, { builtins: builtinThemesDir(process.env.SAGE_PLUGIN_DIR ?? DEFAULT_PLUGIN_DIR), catalog: new FontCatalog({ log: (level, msg) => log(level, msg) }) });
+}, { builtins: builtinThemesDir(runtime.pluginDir), catalog: new FontCatalog({ log: (level, msg) => log(level, msg) }) });
 function themeMethod<M extends ThemeMethodName>(name: M, fn: (params: never) => unknown) {
   peer.handle(name, (params) => {
     if (shuttingDown) throw new RpcError(ErrorCode.ShuttingDown, 'sidecar is shutting down');
@@ -107,19 +107,19 @@ themeMethod('fonts.search', (p) => themer.searchFonts(p));
 themeMethod('fonts.add', (p) => themer.addFont(p));
 themeMethod('fonts.list', () => themer.listFonts());
 
-// --- Claude bridge (Phase 4) ---------------------------------------------------------------
+// --- Codex bridge (Phase 4) ---------------------------------------------------------------
 // One bridge per open talk, created on the first claude.* call and closed with the talk.
-let bridge: ClaudeBridge | null = null;
+let bridge: CodexBridge | null = null;
 async function closeBridge() {
   const b = bridge;
   bridge = null;
-  await b?.close().catch((e: Error) => log('warn', `closing the Claude bridge: ${e.message}`));
+  await b?.close().catch((e: Error) => log('warn', `closing the Codex bridge: ${e.message}`));
 }
-function claudeBridge(): ClaudeBridge {
+function claudeBridge(): CodexBridge {
   const root = session.root;
   if (!root) throw new RpcError(ErrorCode.NoTalkOpen, 'no talk is open');
-  if (session.kind !== 'beatFormat') throw new RpcError(ErrorCode.UnsupportedForKind, 'Claude works on sage-talk/1 talks', { kind: session.kind });
-  bridge ??= new ClaudeBridge({
+  if (session.kind !== 'beatFormat') throw new RpcError(ErrorCode.UnsupportedForKind, 'Codex works on sage-talk/1 talks', { kind: session.kind });
+  bridge ??= new CodexBridge({
     root,
     spine: () => session.spine(),
     layout: () => session.layout(),
@@ -130,7 +130,7 @@ function claudeBridge(): ClaudeBridge {
     notify: (m, p) => peer.notify(m, p),
     request: (m, p, timeoutMs) => peer.request(m, p, timeoutMs),
     log,
-  });
+  }, runtime.skillDir);
   return bridge;
 }
 function claudeMethod<M extends ClaudeMethodName>(name: M, fn: (params: never) => unknown) {

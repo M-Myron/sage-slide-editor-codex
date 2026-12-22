@@ -1,9 +1,7 @@
 // bundle.ts — the packaged app's sidecar as two ESM files (docs/packaging.md):
 //   <out>/dist/main.mjs    src/main.ts with @sage/core, @sage/render, zod, parse5, linkedom, acorn
 //   <out>/dist/talkc.mjs   @sage/core's CLI, for bin/talkc
-// Left external, installed next to dist/ by apps/mac/scripts/package.sh, because they cannot be
-// bundled: the Agent SDK (it locates its ~300 MB native claude binary as a sibling package)
-// and Playwright (it resolves its own files and spawns its installer and driver). `playwright`
+// Only Playwright needs to resolve its own files. `playwright`
 // is mapped to `playwright-core`, which is all @sage/render uses. Prints a size summary.
 //
 //   node scripts/bundle.ts <out-dir>
@@ -18,7 +16,7 @@ if (!out) { console.error('usage: node scripts/bundle.ts <out-dir>'); process.ex
 const dist = path.join(path.resolve(out), 'dist');
 fs.rmSync(dist, { recursive: true, force: true });
 
-export const EXTERNAL = ['@anthropic-ai/claude-agent-sdk', 'playwright-core'];
+export const EXTERNAL = ['playwright-core'];
 
 /** `playwright` -> external `playwright-core` (same API; the test runner is not needed). */
 const playwrightCore: Plugin = {

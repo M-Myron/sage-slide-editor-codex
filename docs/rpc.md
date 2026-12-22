@@ -15,7 +15,7 @@ has a fixture in `tests/rpc/`, and both test suites decode the same files (PLAN 
 - Swift encodes with sorted keys and unescaped slashes. Key order carries no meaning.
 - `jsonrpc` is always `"2.0"`. Ids are integers chosen by the requester.
 - Either side may send requests. The sidecar sends `app.ask`, `app.state` and `app.goto` for the
-  Claude pane (section "Claude"). The Swift client answers them
+  Codex pane. The Swift client answers them
   through `setRequestHandler`, or with `-32601` when no handler is set.
 - Every result is a JSON object, never `null`. Empty results are `{}`.
 - Requests are handled one at a time in arrival order, so `talk.open` followed by `talk.layout`
@@ -121,9 +121,8 @@ it calls `expectWrite(path, content)` and then writes atomically: a temp file un
 `.sage/tmp/`, then a rename (`atomicAppWrite` in `watcher.ts`). The watcher labels a changed
 path `app` only when its current content hashes to the announced content, within 5 s. Anything
 else is `external`, including a terminal edit that lands right after an app write. Phase 3
-edits use this path. Claude's edits arrive through the Agent SDK's Write and Edit tools; the
-bridge announces them with author `claude` (the predicted content from `canUseTool`, then the
-actual content from its `PostToolUse` hook), so they are reported as `source: "claude"`.
+edits use this path. Direct Codex changes appear as external edits.
+Talk tools that use talk.edit keep the legacy author label `claude`.
 
 ## Error codes
 
@@ -269,16 +268,14 @@ gave the addressed element the id `assigned`: the page's element takes it and th
 follows). The app does not reload the canvas for the rebuild after an edit the canvas made
 itself (`move`, `resize`, `text`, `style`: already on screen, so no flash and the selection
 stays); it reads the selection back with `select(id, {silent})`. Inspector edits, undo, redo,
-Claude's and external changes, and a failed edit reload it.
+Codex's and external changes, and a failed edit reload it.
 `packages/engine/test/canvas.test.ts` records these messages in Playwright WebKit.
 
-## Claude (Phase 4)
+## Codex pane
 
-The chat pane's protocol. It lives in its own section of `protocol.ts` (`ClaudeMethods`,
-`ClaudeNotifications`, `AppRequests`) and of Swift (`ClaudeProtocol` in
-`ClaudeProtocol.swift`); fixtures are in `tests/rpc/claude/`, checked by
-`claude-protocol.test.ts` and `ClaudeProtocolTests.swift`. The bridge is
-`packages/sidecar/src/claude/` (PLAN 6).
+The fork keeps the upstream `claude.*` method names and Swift codecs. The active
+adapter is `packages/sidecar/src/codex/bridge.ts`. Each talk gets a local Codex
+app-server child on first use. Talk tools are dynamic functions on the thread.
 
 ### Methods (app to sidecar)
 
@@ -288,21 +285,13 @@ The chat pane's protocol. It lives in its own section of `protocol.ts` (`ClaudeM
 | `claude.interrupt` | none | `{interrupted: boolean}` | |
 | `claude.reset` | none | `{}` | NoTalkOpen |
 
-- `claude.send` replies at once; the answer streams as notifications and ends with one
-  `claude.result`. A send while a request is running is queued by the SDK and answered after it.
-  Attachments are absolute or talk-relative paths, listed under the message text.
-- `effort` is the Agent SDK's `effort` option (the pane's footer control). It applies to this
-  and later requests: a new process starts with it; an idle live one switches with
-  `Query.applyFlagSettings({effortLevel})` (no restart, so the conversation and cache stay); a
-  change sent while a request runs waits for the next idle send.
-- `model` is a Claude model id (`claude-fable-5-1`, `claude-opus-5-5`, `claude-sonnet-5-5`,
-  `claude-haiku-5-5`; any `claude-…` id passes validation). It applies the same way: a new process
-  starts with it, an idle live one switches with `Query.setModel` (else it restarts and resumes
-  the conversation), and a change sent mid-request waits. The default is `claude-opus-5-5`.
-- The `claude.*` methods skip the request queue (like `app.ping`), so Stop works while a build
-  runs. The bridge is created on the first `claude.*` call and closed by `talk.open`,
-  `talk.close` and shutdown.
-- `claude.reset` ends the conversation and deletes `.sage/session.json`.
+- Send accepts one active turn. It returns a sequence number immediately. Attachments
+  are resolved against the talk directory and supplied as paths in the prompt.
+- Model is `default` or a provider model ID. Effort is set on each turn. Legacy
+  `max` maps to `xhigh`.
+- Interrupt cancels the active turn or terminates startup. Reset closes the child
+  and forgets the path-to-thread association in Application Support.
+- Reopening the same path resumes the thread on the next message.
 
 ### Notifications (sidecar to app)
 
@@ -313,18 +302,10 @@ The chat pane's protocol. It lives in its own section of `protocol.ts` (`ClaudeM
 | `claude.tool` | `{id, name, summary, status: 'running'\|'done'\|'error'\|'denied', detail?, path?, beat?}` |
 | `claude.result` | `{cost, totalCost, usage: {inputTokens, outputTokens, cacheReadTokens, cacheCreationTokens, contextTokens}, sessionId, durationMs, turns, error?: {kind: 'budget'\|'max_turns'\|'execution'\|'interrupted'\|'process', message}}` |
 
-- `claude.tool` is sent when a call starts (`running`) and again when it ends, with the same
-  `id`. `name` drops the app server prefix (`talk_frame`). `path` is talk-relative, for file
-  tools inside the talk. `beat` is the beat a Write or Edit touched, the beat `talk_insert_beat`
-  added or `talk_set_notes` changed (or the beat `talk_goto` and `talk_frame` moved to): the canvas
-  follows edits unless the user pinned the canvas.
-- `talk_insert_beat` and `talk_set_notes` write through `talk.edit` labelled as Claude's, so
-  their `talk.changed` has `source: 'claude'`.
-- `cost` is this request's spend; `totalCost` is the conversation's spend since the sidecar
-  started. `contextTokens` is the context size of the request's last model call.
-- `error.kind: 'budget'` is the SDK's `error_max_budget_usd`: the request hit `maxBudgetUsd`
-  (default 2 USD, `SAGE_CLAUDE_BUDGET_USD`). `process` means the SDK process failed before it
-  produced a result.
+Tool rows update by item ID. The last token usage update provides context size.
+Cost fields are compatibility zeros. The UI does not display USD estimates.
+Spine tools write via talk.edit with source `claude`. Direct workspace edits are
+observed by the file watcher as external changes.
 
 ### Requests (sidecar to app)
 
@@ -334,24 +315,9 @@ The chat pane's protocol. It lives in its own section of `protocol.ts` (`ClaudeM
 | `app.state` | none | `{t, playing, hold?, beat?, label?, selection: string[], pinned}` |
 | `app.goto` | `{t, beat?}` | `{t}` |
 
-- `app.ask` is the approval card behind `canUseTool`. `scope` describes what `allowTalk` saves
-  in `.sage/permissions.json` (for example `Bash commands starting with "npx talkc"`). It waits
-  up to 30 minutes; an interrupt or a timeout counts as deny.
-- `app.state` answers `talk_state`; `app.goto` moves the canvas for `talk_goto` and `talk_frame`.
-  Both time out after 15 s.
-
-### Permission policy (`claude/policy.ts`)
-
-| Call | Outcome |
-|---|---|
-| Read, Glob, Grep, LS inside the talk or a materials folder | allowed |
-| Write, Edit, MultiEdit, NotebookEdit inside the talk | allowed, announced to the watcher as `claude` |
-| `mcp__talk__*`, Skill, ToolSearch, TodoWrite | allowed |
-| AskUserQuestion | denied (Claude asks in its reply) |
-| anything else: Bash, writes or reads elsewhere, web, subagents | `app.ask`, unless a saved rule matches |
-
-Saved rules: Bash by its first two words (commands with shell metacharacters always ask), file
-tools by folder, WebFetch by host, other tools by name.
+Codex command and file approvals use `app.ask`. Only an explicit single-use
+allow maps to accept. Unknown requests and extra permission grants fail closed.
+The app answers state and navigation requests for talk tools.
 
 ## Publish and export (Phase 5)
 
@@ -417,7 +383,7 @@ A theme (`sage-theme/1`) is the look of a whole talk: light and dark palettes, t
 and mono fonts, and an optional type scale. It is shared as a `.talktheme` folder (UTType
 `io.sagelab.talktheme`): `theme.json`, a generated `theme.css`, and `fonts/*.woff2`. The schema
 is `ThemeSchema` in `packages/core/src/theme.ts`; the skill's `references/themes.md` explains
-it for Claude. Its own section of `protocol.ts` (`ThemeMethods`, `ThemeErrorCode`) and of Swift
+it for Codex. Its own section of `protocol.ts` (`ThemeMethods`, `ThemeErrorCode`) and of Swift
 (`ThemeProtocol.swift`); fixtures in `tests/rpc/themes/`, checked by `themes-protocol.test.ts`
 and `ThemeProtocolTests.swift`. Source: `packages/sidecar/src/themes/`.
 
@@ -471,9 +437,9 @@ interface FontInfo { id: string /* Fontsource id */; family: string; category: s
   from `assets/fonts/`. `theme.validate` with a path also lists missing font files.
 - The library is the app's: built-ins in the skill (`assets/themes/`, read-only), the user's in
   `~/Library/Application Support/SAGE Talk/Themes` (`SAGE_THEME_LIBRARY` for the sidecar, which
-  saves there for Claude's `talk_theme_create`). `theme.validate`, `theme.save` and
+  saves there for Codex's `talk_theme_create`). `theme.validate`, `theme.save` and
   `fonts.search` need no open talk and skip the request queue; the others are queued with edits.
-- Claude's tools (`talk_theme_list`, `talk_theme_create`, `talk_theme_apply`,
+- Codex's tools (`talk_theme_list`, `talk_theme_create`, `talk_theme_apply`,
   `talk_fonts_search`, `talk_fonts_add`) call the same code with author `claude`, so their
   changes are reported as `source: 'claude'`.
 - `talkc theme <talk> <theme.talktheme>` applies a package from the command line (no downloads).
@@ -503,8 +469,8 @@ interface SetupCheckResult {
   mode: 'bundled' | 'development'; version: string /* git describe, or 'development' */;
   node: string; nodePath: string;       // the node running the sidecar
   problems: string[];                   // missing engine / plugin / skill / talkc files
-  claudeBinary?: string;                // the Agent SDK's native claude, when installed
-  talkc: string;                        // bin/talkc in the app (first on Claude's PATH)
+  claudeBinary?: string;                // the local Codex CLI, when installed
+  talkc: string;                        // bin/talkc in the app (first on Codex's PATH)
   browser: BrowserStatus; auth?: AuthStatus;
 }
 ```
@@ -513,11 +479,8 @@ interface SetupCheckResult {
 |---|---|
 | `setup.progress` | `{task: 'browser', fraction: 0...1, message}` |
 
-- `auth: true` asks the Claude CLI for `accountInfo()` through the Agent SDK: `query()` is
-  started in streaming-input mode with an input stream that never yields, so the CLI only does
-  its local initialize handshake and no prompt or model call is ever sent. It takes a few
-  seconds (the CLI starts). `unknown` means the CLI could not be asked (it is reported, not
-  treated as logged out).
+- `auth: true` asks the local Codex CLI for provider configuration and account
+  status without a model call. A configured external provider does not prove access.
 - The browser is an installed Google Chrome when there is one, else Playwright's
   chromium-headless-shell in `~/Library/Application Support/io.sagelab.talk/ms-playwright`.
   In development the report is Playwright's own Chromium (what the tests use) and

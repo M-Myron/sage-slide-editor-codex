@@ -1,2 +1,9 @@
 packages:
   - "packages/*"
+
+allowBuilds:
+  esbuild: true
+
+# Legacy replay tests need the JS SDK only. The app runs the user's Codex CLI.
+ignoredOptionalDependencies:
+  - "@anthropic-ai/claude-agent-sdk-*"

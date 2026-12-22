@@ -1,6 +1,6 @@
 #!/bin/bash
 # UNTESTED: written without a Developer ID certificate or notary credentials, and never run.
-# Re-signs build/apps.noindex/SAGE Talk.app (from scripts/package.sh) with a Developer ID Application
+# Re-signs build/apps.noindex/SAGE Talk Codex.app (from scripts/package.sh) with a Developer ID Application
 # identity, submits it to Apple's notary service, staples the ticket, and makes a zip for
 # distribution. See docs/packaging.md, "Developer ID and notarization".
 #
@@ -14,21 +14,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${SAGE_SIGN_IDENTITY:?set SAGE_SIGN_IDENTITY to a Developer ID Application identity}"
 : "${SAGE_NOTARY_PROFILE:?set SAGE_NOTARY_PROFILE to a notarytool keychain profile}"
-APP="build/apps.noindex/SAGE Talk.app"
+APP="build/apps.noindex/SAGE Talk Codex.app"
 RES="$APP/Contents/Resources"
 ZIP="build/SAGE-Talk.zip"
 [ -d "$APP" ] || { echo "run scripts/package.sh first" >&2; exit 1; }
 
 sign() { codesign --force --timestamp --options runtime --sign "$SAGE_SIGN_IDENTITY" "$@"; }
 
-# 1. Nested code first, innermost out. The Agent SDK's claude binary is already signed by
-#    Anthropic (Developer ID, hardened runtime, secure timestamp); notarization accepts nested
-#    code signed by another team, so it is verified, not re-signed.
-codesign --verify --strict "$RES/sidecar/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude"
+# Sign nested executables first.
 sign --entitlements packaging/node.entitlements "$RES/node/bin/node"
 # Any other Mach-O in the bundle (none today: playwright-core is JavaScript) must be signed too.
 while IFS= read -r f; do
-  case "$f" in */claude|*/node/bin/node|*/MacOS/SageTalk) continue ;; esac
+  case "$f" in */node/bin/node|*/MacOS/SageTalk) continue ;; esac
   sign "$f"
 done < <(find "$APP/Contents" -type f -perm -u+x -exec sh -c 'file -b "$1" | grep -q Mach-O && echo "$1"' _ {} \;)
 

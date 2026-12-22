@@ -2,11 +2,11 @@ import AppKit
 import SageTalkCore
 import SwiftUI
 
-/// SAGE_SELFTEST, Claude pane: plays the recorded live session tests/claude/caption-frame.ndjson
+/// SAGE_SELFTEST, Codex pane: plays the recorded live session tests/claude/caption-frame.ndjson
 /// into the window's chat (no sidecar calls, no API calls), checks that the canvas followed the
-/// beat Claude edited and that app.state / app.goto answer, opens a permission card, and writes
+/// beat Codex edited and that app.state / app.goto answer, opens a permission card, and writes
 ///   claude-pane.png     the pane alone, drawn off screen from its SwiftUI view
-///   window-claude.png   the talk window with the Claude tab showing the card
+///   window-claude.png   the talk window with the Codex tab showing the card
 ///   claude.txt          the transcript as the model holds it
 extension SelfTest {
     static func claudePane(model: TalkWindowModel, out: URL) async {
@@ -21,7 +21,7 @@ extension SelfTest {
         }
         let chat = model.chat
         let live = chat.commands
-        // Sends go nowhere while the recording plays: the self-test never reaches Claude.
+        // Sends go nowhere while the recording plays: the self-test never reaches Codex.
         chat.commands = .init(send: { _ in }, interrupt: {}, reset: {})
         defer { chat.commands = live }
         chat.clear()
@@ -82,7 +82,7 @@ extension SelfTest {
 
         // A permission card, as app.ask would show it.
         if let edit = rows.first(where: { $0.name == "Edit" }) { chat.expanded.insert(edit.id) }
-        let ask = ClaudeProtocol.AskParams(tool: "Bash", title: "Claude wants to use Bash: Build the talk", summary: "npx talkc build .",
+        let ask = ClaudeProtocol.AskParams(tool: "Bash", title: "Codex wants to use Bash: Build the talk", summary: "npx talkc build .",
                                            reason: "Shell commands can change files anywhere.", scope: "Bash commands starting with \"npx talkc\"")
         let answer = Task { await chat.ask(ask) }
         _ = await waitFor(seconds: 2) { chat.pendingPermission != nil }
@@ -142,7 +142,7 @@ extension SelfTest {
         if let win = model.canvas.webView.window {
             await writeWindow(win, films: [model.canvas], to: out.appendingPathComponent("window-materials.png"))
         }
-        // What a drop of main.tex on the Claude pane does (the drop handler calls attach).
+        // What a drop of main.tex on the Codex pane does (the drop handler calls attach).
         if let tex = paper?.items.first(where: { $0.name == "main.tex" }) {
             model.chat.attach(tex.url)
             // Absolute, or relative to the open talk when that is shorter (a talk opened from a

@@ -3,8 +3,8 @@ import SageTalkCore
 import SwiftUI
 
 /// SAGE_SELFTEST, onboarding: runs the first-run checks against a real sidecar of their own
-/// (the same one the app would use: bundled in a packaged app), including the Claude account
-/// check, which starts the Claude CLI but never sends it a message. Never downloads the
+/// (the same one the app would use: bundled in a packaged app), including the Codex account
+/// check, which starts the Codex CLI but never sends it a message. Never downloads the
 /// browser. Writes
 ///   onboarding.txt   each step's status and detail, the mode, the browser and auth states
 ///   onboarding.png   the sheet, drawn off screen from its SwiftUI view
@@ -32,7 +32,7 @@ extension SelfTest {
         }
         // Signed in or not depends on the Mac; what matters is that the CLI answered.
         let auth = m.result?.auth?.state
-        check(auth != nil && auth != .unknown, "onboarding: Claude auth state reported without a model call (\(auth?.rawValue ?? "none"): \(step(.claude).detail))")
+        check(auth != nil && auth != .unknown, "onboarding: Codex auth state reported without a model call (\(auth?.rawValue ?? "none"): \(step(.claude).detail))")
         let browser = m.result?.browser
         check(browser != nil && (browser!.state != .missing || browser!.canInstall || m.mode != .bundled),
               "onboarding: render browser \(browser?.state.rawValue ?? "-")\(browser?.state == .missing ? ", offered for download" : "")")

@@ -55,7 +55,7 @@ final class TalkWindowModel {
     /// The spine before an external talk.json change, to find which beats it touched.
     @ObservationIgnored var spineBeforeExternal: SpineSnapshot?
 
-    /// The Claude pane (TalkWindowModel+Claude.swift).
+    /// The Codex pane (TalkWindowModel+Codex.swift).
     // The self-test keeps the default model so its renders do not depend on the user's choice.
     let chat = ClaudeChat(defaults: SelfTest.outDir == nil ? .standard : nil)
     /// talk.json's materials, listed for the Materials sidebar (PLAN 7).
@@ -231,7 +231,7 @@ final class TalkWindowModel {
                 if let wire = built.holds { holds = wire.map(\.hold) }
                 reloadSpine()
                 // The canvas's own edits are already on screen: no reload (and no flash), the
-                // selection and the caret stay. Anything else (inspector, undo, Claude) reloads.
+                // selection and the caret stay. Anything else (inspector, undo, Codex) reloads.
                 if built.trigger == .edit && canvasEditsInFlight > 0 { refreshThumbnails() } else { reloadCanvas() }
             } else {
                 // Keep showing the last good film.
@@ -239,9 +239,9 @@ final class TalkWindowModel {
                 error = Self.describe(built.diagnostics)
             }
         case .notification(SidecarProtocol.Notification.changed, let params):
-            // Claude's writes are not the human's: like a terminal edit they clear the undo stack and badge the beat.
+            // Codex's writes are not the human's: like a terminal edit they clear the undo stack and badge the beat.
             if let c: SidecarProtocol.ChangedParams = try? params?.decode(), c.source != .app {
-                status = (c.source == .claude ? "Claude changed: " : "Changed: ") + c.paths.prefix(3).joined(separator: ", ")
+                status = (c.source == .claude ? "Codex changed: " : "Changed: ") + c.paths.prefix(3).joined(separator: ", ")
                 externalChange(c.paths)
             }
         case .notification(let method, let params):

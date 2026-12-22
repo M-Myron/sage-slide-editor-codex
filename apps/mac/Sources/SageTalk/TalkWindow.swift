@@ -5,7 +5,7 @@ import SwiftUI
 enum NavigatorTab: String, CaseIterable { case beats = "Beats", materials = "Materials" }
 
 /// The right column's tabs. Kept on the model so a permission prompt or the self-test can switch it.
-enum RightPane: String, CaseIterable { case inspector = "Inspector", claude = "Claude" }
+enum RightPane: String, CaseIterable { case inspector = "Inspector", claude = "Codex" }
 
 struct TalkWindow: View {
     @Bindable var model: TalkWindowModel

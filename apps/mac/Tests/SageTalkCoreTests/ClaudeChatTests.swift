@@ -145,6 +145,7 @@ private actor SentParams {
         chat.draft = "first"
         await chat.send()
         chat.effort = .max
+        chat.apply(method: ClaudeProtocol.Notification.status, params: .object(["state": .string("idle")]))
         chat.draft = "second"
         await chat.send()
         let sent = await box.params
@@ -163,15 +164,17 @@ private actor SentParams {
         let chat = ClaudeChat(defaults: defaults)
         let box = SentParams()
         chat.commands = .init(send: { p in await box.add(p) }, interrupt: {}, reset: {})
-        #expect(chat.chosenModel == .opus55)
+        #expect(chat.chosenModel == .standard)
         chat.draft = "first"
         await chat.send()
-        chat.chosenModel = .fable51
+        chat.chosenModel = .custom
+        chat.customModel = "test-model"
+        chat.apply(method: ClaudeProtocol.Notification.status, params: .object(["state": .string("idle")]))
         chat.draft = "second"
         await chat.send()
-        #expect(await box.params.map(\.model) == ["claude-opus-5-5", "claude-fable-5-1"])
-        #expect(ClaudeChat(defaults: defaults).chosenModel == .fable51) // the next window starts on it
-        #expect(ClaudeChat().chosenModel == .opus55)
+        #expect(await box.params.map(\.model) == ["default", "test-model"])
+        #expect(ClaudeChat(defaults: defaults).chosenModel == .custom) // the next window starts on it
+        #expect(ClaudeChat().chosenModel == .standard)
         // On the wire: the fixture tests/rpc/claude/claude.send.request.model.json.
         let wire = try JSONValue.encoding(ClaudeProtocol.SendParams(text: "Build the results chapter.", effort: .high, model: "claude-fable-5-1"))
         #expect(wire == .object(["text": .string("Build the results chapter."), "effort": .string("high"), "model": .string("claude-fable-5-1")]))

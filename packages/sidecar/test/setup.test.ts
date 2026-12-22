@@ -52,17 +52,17 @@ describe('tests/rpc/setup fixtures', () => {
 });
 
 describe('classifyAuth', () => {
-  it('a Claude login (what this machine reports with a Team login)', () => {
-    expect(classifyAuth({ email: 'a@b.edu', organization: 'Lab', subscriptionType: 'Claude Team', apiProvider: 'firstParty' }))
-      .toEqual({ state: 'login', account: 'a@b.edu', organization: 'Lab', plan: 'Claude Team', provider: 'firstParty' });
+  it('a Codex login (what this machine reports with a Team login)', () => {
+    expect(classifyAuth({ email: 'a@b.edu', organization: 'Lab', subscriptionType: 'Codex Team', apiProvider: 'firstParty' }))
+      .toEqual({ state: 'login', account: 'a@b.edu', organization: 'Lab', plan: 'Codex Team', provider: 'firstParty' });
   });
   it('nothing configured (the CLI with an empty HOME)', () => {
     expect(classifyAuth({ tokenSource: 'none', apiProvider: 'firstParty' }))
-      .toEqual({ state: 'none', provider: 'firstParty', message: 'No Claude login or API key was found.' });
+      .toEqual({ state: 'none', provider: 'firstParty', message: 'No Codex login or API key was found.' });
   });
   it('an API key, from the CLI or only from the environment', () => {
-    expect(classifyAuth({ apiKeySource: 'ANTHROPIC_API_KEY', apiProvider: 'firstParty' })).toMatchObject({ state: 'apiKey', source: 'ANTHROPIC_API_KEY' });
-    expect(classifyAuth({ apiKeySource: 'none' }, { ANTHROPIC_API_KEY: 'sk-x' })).toMatchObject({ state: 'apiKey', source: 'ANTHROPIC_API_KEY' });
+    expect(classifyAuth({ apiKeySource: 'CODEX_API_KEY', apiProvider: 'firstParty' })).toMatchObject({ state: 'apiKey', source: 'CODEX_API_KEY' });
+    expect(classifyAuth({ apiKeySource: 'none' }, { CODEX_API_KEY: 'sk-x' })).toMatchObject({ state: 'apiKey', source: 'CODEX_API_KEY' });
     expect(classifyAuth({ apiKeySource: 'none', tokenSource: 'none' })).toMatchObject({ state: 'none' });
   });
   it('third-party providers', () => {
@@ -70,9 +70,9 @@ describe('classifyAuth', () => {
   });
   it('a CLI that cannot be asked is unknown, not none', async () => {
     expect(await checkAuth({}, os.tmpdir(), async () => { throw new Error('spawn ENOENT\nmore'); }))
-      .toEqual({ state: 'unknown', message: 'The Claude CLI could not be asked: spawn ENOENT' });
+      .toEqual({ state: 'unknown', message: 'The Codex CLI could not be asked: spawn ENOENT' });
     expect(await checkAuth({}, os.tmpdir(), () => new Promise(() => {}), 50))
-      .toEqual({ state: 'unknown', message: 'The Claude CLI could not be asked: no answer in 0.05 s' });
+      .toEqual({ state: 'unknown', message: 'The Codex CLI could not be asked: no answer in 0.05 s' });
   });
 });
 
@@ -141,9 +141,9 @@ describe('installBrowser', () => {
 });
 
 describe('checkSetup', () => {
-  it('in development: complete, with node, talkc, the claude binary and an injected account', async () => {
+  it('in development: complete, with node, talkc, the configured executable and an injected account', async () => {
     const rt = resolveRuntime({ entry: path.join(REPO_ROOT, 'packages/sidecar/src/main.ts'), env: {} });
-    const r = await checkSetup(rt, { auth: true, env: {}, accountInfo: async () => ({ email: 'k@x.io', apiProvider: 'firstParty' }) });
+    const r = await checkSetup(rt, { auth: true, env: { SAGE_CODEX_BIN: process.execPath }, accountInfo: async () => ({ email: 'k@x.io', apiProvider: 'firstParty' }) });
     expect(setupResultCheckers['setup.check'](r)).toEqual([]);
     expect(r).toMatchObject({ mode: 'development', version: 'development', node: process.version, problems: [], auth: { state: 'login', account: 'k@x.io' } });
     expect(r.talkc).toBe(path.join(REPO_ROOT, 'packages/core/src/cli.ts'));
@@ -165,7 +165,7 @@ describe('checkSetup', () => {
   });
   it('without auth it does not ask', async () => {
     const rt = resolveRuntime({ entry: path.join(REPO_ROOT, 'packages/sidecar/src/main.ts'), env: {} });
-    const r = await checkSetup(rt, { auth: false, env: {}, accountInfo: async () => { throw new Error('asked'); } });
+    const r = await checkSetup(rt, { auth: false, env: { SAGE_CODEX_BIN: process.execPath }, accountInfo: async () => { throw new Error('asked'); } });
     expect(r.auth).toBeUndefined();
   });
 });
